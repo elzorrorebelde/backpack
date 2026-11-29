@@ -402,6 +402,7 @@ The behavior depends on `backpack-mode':
   (load (expand-file-name "gears/tools/puni" backpack-core-dir))
   (load (expand-file-name "gears/tools/cool-motions" backpack-core-dir))
   (load (expand-file-name "gears/tools/dired" backpack-core-dir))
+  (load (expand-file-name "gears/tools/treemacs" backpack-core-dir))
   (load (expand-file-name "gears/tools/whitespaces" backpack-core-dir))
   (load (expand-file-name "gears/checkers/spellchecking" backpack-core-dir))
   (load (expand-file-name "gears/email/mu4e" backpack-core-dir))
