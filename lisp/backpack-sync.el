@@ -409,6 +409,21 @@ functions directly."
 
 ;;; Package ref change detection
 
+(defun backpack--package-repo-dir (recipe)
+  "Return RECIPE's git checkout directory, or nil when it cannot be determined.
+Elpaca names checkouts after the repository rather than the package, so
+`elpaca-git-repo-dir' is authoritative.  That function lives in `elpaca-git',
+which Elpaca only loads *after* normalizing recipes (see `elpaca<-create'),
+hence the on-demand `require'."
+  (when-let* ((package (plist-get recipe :package)))
+    (require 'elpaca-git nil t)
+    (or (and (fboundp 'elpaca-git-repo-dir)
+             (condition-case nil
+                 (elpaca-git-repo-dir recipe)
+               (error nil)))
+        (expand-file-name (if (symbolp package) (symbol-name package) package)
+                          elpaca-sources-directory))))
+
 (defun backpack--ref-needs-update-p (repo-dir requested-ref)
   "Return non-nil if REPO-DIR's HEAD doesn't match REQUESTED-REF.
 REQUESTED-REF can be a commit hash, tag, or branch name.
@@ -437,16 +452,18 @@ pre-built packages.  Preserve recipe-declared :build rules in either case."
            (requested-ref (plist-get recipe :ref))
            (declared-build (plist-get recipe :build))
            (native-builder (backpack--native-module-builder-for-recipe recipe))
-           (repo-dir (when package
-                       (or (when (and (plist-get recipe :repo)
-                                      (fboundp 'elpaca-git-repo-dir))
-                             (condition-case nil
-                                 (elpaca-git-repo-dir recipe)
-                               (error nil)))
-                           (expand-file-name package elpaca-sources-directory))))
+           (repo-dir (backpack--package-repo-dir recipe))
            (ref-changed (and requested-ref
                              (backpack--ref-needs-update-p repo-dir requested-ref)))
            rules)
+      ;; A built package whose checkout was not found cannot be verified; say so
+      ;; instead of silently keeping a stale ref (see `backpack--package-repo-dir').
+      (when (and requested-ref
+                 (not ref-changed)
+                 (not (and repo-dir (file-exists-p repo-dir)))
+                 (backpack--package-built-p package))
+        (message "Backpack: cannot verify the ref of '%s', no checkout at %s"
+                 package repo-dir))
       (when ref-changed
         (message "Backpack: Ref changed for '%s', will fetch and rebuild" package)
         (setq rules (list '(:not elpaca-queue-dependencies elpaca-activate)
@@ -471,15 +488,22 @@ pre-built packages.  Preserve recipe-declared :build rules in either case."
                             '((:last backpack--native-module-build-step)))))
       (when rules `(:build ,rules)))))
 
+(defun backpack--package-built-p (package)
+  "Return non-nil when PACKAGE already has a build directory.
+PACKAGE may be a symbol or a string, as `:package' reaches Backpack in both
+shapes depending on the stage of the Elpaca pipeline."
+  (when package
+    (file-exists-p (expand-file-name (if (symbolp package)
+                                        (symbol-name package)
+                                      package)
+                                     elpaca-builds-directory))))
+
 (defun backpack--recipe-skip-unbuilt-in-normal-mode (recipe)
   "Modify RECIPE to skip building in normal mode if package isn't already built.
 Returns a plist with :build set to activation-only steps for unbuilt packages."
   (when (backpack-normal-mode-p)
-    (let* ((package (plist-get recipe :package))
-           (build-dir (when package
-                        (expand-file-name package elpaca-builds-directory)))
-           (builtp (and build-dir (file-exists-p build-dir))))
-      (unless builtp
+    (let ((package (plist-get recipe :package)))
+      (unless (backpack--package-built-p package)
         (message "Backpack: Package '%s' is not installed. Run 'backpack ensure'." package)
         '(:build nil)))))
 

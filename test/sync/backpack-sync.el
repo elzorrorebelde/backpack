@@ -333,6 +333,36 @@ Each spec has the form (ID RECIPE STATUS)."
       (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () nil)))
         (should-not (backpack--recipe-force-rebuild-on-ref-change recipe))))))
 
+(ert-deftest backpack-sync-repo-dir-uses-elpaca-git-before-it-is-loaded ()
+  "Resolve the checkout even though Elpaca loads `elpaca-git` after recipes."
+  (let* ((recipe '(:package "doom-themes" :repo "doomemacs/themes" :fetcher github))
+         (dir (backpack--package-repo-dir recipe)))
+    (should (stringp dir))
+    ;; Elpaca names the checkout after the repo (`themes'), never the package
+    ;; (`doom-themes'); the package-name fallback pointed at a missing directory
+    ;; and made every ref check for this kind of package a silent no-op.
+    (should (string-prefix-p "themes" (file-name-nondirectory (directory-file-name dir))))
+    (should-not (string= "doom-themes"
+                         (file-name-nondirectory (directory-file-name dir))))))
+
+(ert-deftest backpack-sync-ref-change-checks-repo-checkout-not-package-path ()
+  "Feed the repo-named checkout to the ref comparison before forcing a rebuild."
+  (let ((recipe '(:package "doom-themes" :repo "doomemacs/themes"
+                  :fetcher github :ref "deadbeef"))
+        seen)
+    (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+              ((symbol-function 'backpack--package-built-p) (lambda (_package) t))
+              ((symbol-function 'backpack--ref-needs-update-p)
+               (lambda (dir _ref) (setq seen dir) t)))
+      (let ((rules (plist-get (backpack--recipe-force-rebuild-on-ref-change recipe)
+                              :build)))
+        (should (stringp seen))
+        (should (string-prefix-p "themes" (file-name-nondirectory (directory-file-name seen))))
+        (should-not (string= "doom-themes"
+                             (file-name-nondirectory (directory-file-name seen))))
+        (should (memq 'elpaca-git--fetch
+                      (elpaca-substitute-build-steps elpaca--pre-built-steps rules)))))))
+
 (ert-deftest backpack-sync-package-ref-first-install-records-nil-old-ref ()
   "Record a package's declared pin on its first successful install."
   (backpack-sync-test--with-package-ref-state
