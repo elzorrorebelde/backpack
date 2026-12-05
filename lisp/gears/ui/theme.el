@@ -168,7 +168,7 @@
 				doom-sourcerer doom-spacegrey doom-tokyo-night doom-tomorrow-day
 				doom-tomorrow-night doom-vibrant doom-wilmersdorf
 				doom-xcode doom-zenburn)
-    :ensure (doom-themes :ref "556598955c67540eac8811835b327f299ffb58c7")
+    :ensure (doom-themes :ref "d114523c4c436d899170afe9ea9b99cd214c344f")
     :custom
     (doom-themes-enable-bold . t)
     (doom-themes-enable-italic . t)
