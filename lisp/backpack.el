@@ -164,6 +164,13 @@ skip recompilation when the upstream grammar has not changed.")
   "Single state file tracking declared refs for all Elpaca packages.
 Each entry maps a package symbol to a plist with :old-ref and :ref.")
 
+(defvar backpack--build-version-file
+  (expand-file-name "build-version.eld" backpack-state-dir)
+  "File recording the Emacs version that built the installed packages.
+Byte and native compilation artifacts are tied to the building Emacs,
+so `backpack ensure' forces a rebuild when the recorded version differs
+from `emacs-version'.")
+
 ;; These modules depend on directory variables defined above
 (require 'backpack-defaults)
 (require 'backpack-buffers)
@@ -380,6 +387,7 @@ The behavior depends on `backpack-mode':
   (load (expand-file-name "gears/ui/theme" backpack-core-dir))
   (load (expand-file-name "gears/ui/treesit" backpack-core-dir))
   (load (expand-file-name "gears/ui/diff-hl" backpack-core-dir))
+  (load (expand-file-name "gears/completion/compat" backpack-core-dir))
   (load (expand-file-name "gears/completion/consult" backpack-core-dir))
   (load (expand-file-name "gears/completion/corfu" backpack-core-dir))
   (load (expand-file-name "gears/completion/cape" backpack-core-dir))

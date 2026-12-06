@@ -1,9 +1,3 @@
-(leaf compat
-  :doc "forward-compatibility library required by consult on Emacs < 31"
-  :emacs< 31
-  :unless (gearp! :completion -consult)
-  :ensure (compat :ref "df03e91f1fc47503ca71e11dd507ed18ca8b5ab0"))
-
 (leaf consult
   :doc "enhanced minibuffer commands: buffer switching, search, navigation, and more"
   :unless (gearp! :completion -consult)

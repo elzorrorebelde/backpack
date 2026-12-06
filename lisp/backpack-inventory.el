@@ -794,13 +794,17 @@ Returns a gear-info plist or nil."
                                            (backpack-inventory--extract-keymap-set-from-body props)))
                             (vars (backpack-inventory--extract-variable-entries props))
                             (unless-val (car (backpack-inventory--extract-leaf-keyword props :unless)))
+                            (when-val (car (backpack-inventory--extract-leaf-keyword props :when)))
                             ;; Check if this is a default-on gear (has :unless)
-                            (default-on (and unless-val t)))
+                            (default-on (and unless-val t))
+                            ;; No gate at all: the gear is loaded unconditionally
+                            (always-on (not (or unless-val when-val))))
                        (list :type :gear
                              :name (intern file-stem)
                              :leaf-name (nth 1 form)
                              :doc doc
                              :default-on default-on
+                             :always-on always-on
                              :doctors doctors
                              :fonts fonts
                              :packages packages
@@ -910,6 +914,10 @@ Returns a list of gear plists."
                 (when (and (plist-get entry :default-on)
                            (not (plist-get existing :default-on)))
                   (plist-put existing :default-on t))
+                ;; Same for ungated gears
+                (when (and (plist-get entry :always-on)
+                           (not (plist-get existing :always-on)))
+                  (plist-put existing :always-on t))
                 (plist-put existing :doctors
                            (backpack-inventory--merge-doctors
                             (plist-get existing :doctors)
@@ -936,6 +944,7 @@ Returns a list of gear plists."
                      (list :name name
                            :doc (plist-get entry :doc)
                            :default-on (plist-get entry :default-on)
+                           :always-on (plist-get entry :always-on)
                            :flags nil
                            :doctors (copy-sequence (plist-get entry :doctors))
                            :fonts (copy-sequence (plist-get entry :fonts))
@@ -1185,20 +1194,24 @@ Returns an alist of (POUCH-KEYWORD . GEARS-LIST)."
 POUCH-KEYWORD is the pouch, GEAR-PLIST is the gear data.
 Returns one of: :enabled, :disabled, :default-on."
   (let ((name (plist-get gear-plist :name))
-        (default-on (plist-get gear-plist :default-on)))
-    (if default-on
-        ;; Default-on gear: check if user explicitly disabled it
-        (let ((neg-name (intern (concat "-" (symbol-name name)))))
-          (cond
-           ((backpack--gearp!-impl pouch-keyword neg-name) :disabled)
-           ;; If user explicitly listed the gear (even though it's default-on),
-           ;; show as enabled rather than default
-           ((backpack--gearp!-impl pouch-keyword name) :enabled)
-           (t :default-on)))
-      ;; Opt-in gear: check if user enabled it
-      (if (backpack--gearp!-impl pouch-keyword name)
-          :enabled
-        :disabled))))
+        (default-on (plist-get gear-plist :default-on))
+        (always-on (plist-get gear-plist :always-on)))
+    (cond
+     (always-on
+      ;; Ungated gear: loaded no matter what the user declares
+      :enabled)
+     (default-on
+      ;; Default-on gear: check if user explicitly disabled it
+      (let ((neg-name (intern (concat "-" (symbol-name name)))))
+        (cond
+         ((backpack--gearp!-impl pouch-keyword neg-name) :disabled)
+         ;; If user explicitly listed the gear (even though it's default-on),
+         ;; show as enabled rather than default
+         ((backpack--gearp!-impl pouch-keyword name) :enabled)
+         (t :default-on))))
+     ;; Opt-in gear: check if user enabled it
+     ((backpack--gearp!-impl pouch-keyword name) :enabled)
+     (t :disabled))))
 
 (defun backpack-inventory--flag-status (pouch-keyword gear-name flag-plist)
   "Determine the display status of a flag.

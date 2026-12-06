@@ -43,6 +43,9 @@
 (defvar backpack--package-ref-state-file nil
   "Single `.eld' state file containing refs for all Elpaca packages.")
 
+(defvar backpack--build-version-file nil
+  "`.eld' state file recording the Emacs version that built the packages.")
+
 (defvar backpack--native-module-builders nil
   "Alist of (PACKAGE . BUILDER) declarations from `:native-module'.")
 
@@ -356,6 +359,57 @@ Update the shared state file once after processing the whole queue."
     (when changed
       (backpack--package-ref-write-state state))))
 
+;;; Build version registry
+
+(defvar backpack--build-version-mismatch 'unset
+  "Cached Emacs version check for the current package queue.
+`unset' means the check has not run yet in this session.")
+
+(defun backpack--build-version-read ()
+  "Return the Emacs version recorded in `backpack--build-version-file'.
+Returns nil when the file is absent or unreadable, which callers treat as
+a version mismatch."
+  (when (and backpack--build-version-file
+             (file-exists-p backpack--build-version-file))
+    (condition-case nil
+        (with-temp-buffer
+          (insert-file-contents backpack--build-version-file)
+          (let ((state (read (current-buffer))))
+            (when (and (proper-list-p state)
+                       (stringp (plist-get state :emacs-version)))
+              (plist-get state :emacs-version))))
+      (error nil))))
+
+(defun backpack--build-version-write (&optional version)
+  "Record VERSION, defaulting to `emacs-version', as the build version."
+  (unless backpack--build-version-file
+    (error "Backpack build version file is not configured"))
+  (make-directory (file-name-directory backpack--build-version-file) t)
+  (with-temp-file backpack--build-version-file
+    (insert ";; -*- lisp-data -*-\n")
+    (insert ";; Emacs version that built the installed packages.\n")
+    (insert ";; Auto-generated -- do not edit.\n")
+    (prin1 (list :emacs-version (or version emacs-version)) (current-buffer))
+    (insert "\n"))
+  (setq backpack--build-version-mismatch 'unset))
+
+(defun backpack--build-version-changed-p ()
+  "Return non-nil when the packages were built by another Emacs version.
+A missing state file counts as a change so the first `backpack ensure'
+after this feature was added rebuilds everything once."
+  (not (equal (backpack--build-version-read) emacs-version)))
+
+(defun backpack--build-version-mismatch-p ()
+  "Return non-nil when packages must be rebuilt for a new Emacs version.
+The check is cached for the current queue and logs a single message."
+  (when (eq backpack--build-version-mismatch 'unset)
+    (setq backpack--build-version-mismatch (backpack--build-version-changed-p))
+    (when backpack--build-version-mismatch
+      (message "Backpack: packages were built with Emacs %s, rebuilding with %s"
+               (or (backpack--build-version-read) "unknown")
+               emacs-version)))
+  backpack--build-version-mismatch)
+
 (defun backpack--native-module-builder-for-recipe (recipe)
   "Return the registered native module builder for RECIPE, if any."
   (let ((package (plist-get recipe :package)))
@@ -444,9 +498,11 @@ Uses `elpaca-process-call' for cross-platform git invocation."
 (defun backpack--recipe-force-rebuild-on-ref-change (recipe)
   "Modify RECIPE for ref changes and its registered native builder.
 In sync mode, force a source/build refresh when the requested :ref differs
-from the checked out commit.  If RECIPE has a `:native-module' builder,
-append its runner as a `:last' substitution so it runs for both new and
-pre-built packages.  Preserve recipe-declared :build rules in either case."
+from the checked out commit, and force a recompile when the packages were
+built by another Emacs version (see `backpack--build-version-file').  If
+RECIPE has a `:native-module' builder, append its runner as a `:last'
+substitution so it runs for both new and pre-built packages.  Preserve
+recipe-declared :build rules in either case."
   (when (backpack-sync-mode-p)
     (let* ((package (plist-get recipe :package))
            (requested-ref (plist-get recipe :ref))
@@ -455,6 +511,7 @@ pre-built packages.  Preserve recipe-declared :build rules in either case."
            (repo-dir (backpack--package-repo-dir recipe))
            (ref-changed (and requested-ref
                              (backpack--ref-needs-update-p repo-dir requested-ref)))
+           (version-changed (backpack--build-version-mismatch-p))
            rules)
       ;; A built package whose checkout was not found cannot be verified; say so
       ;; instead of silently keeping a stale ref (see `backpack--package-repo-dir').
@@ -465,19 +522,29 @@ pre-built packages.  Preserve recipe-declared :build rules in either case."
         (message "Backpack: cannot verify the ref of '%s', no checkout at %s"
                  package repo-dir))
       (when ref-changed
-        (message "Backpack: Ref changed for '%s', will fetch and rebuild" package)
+        (message "Backpack: Ref changed for '%s', will fetch and rebuild" package))
+      (when (or ref-changed version-changed)
+        ;; A version change only needs the compile steps: the checkout is
+        ;; already at the pinned ref, so skip the git fetch/checkout steps.
         (setq rules (list '(:not elpaca-queue-dependencies elpaca-activate)
-                          '(:first elpaca-git--fetch
-                                   elpaca-git--checkout-ref
-                                   elpaca-queue-dependencies
-                                   elpaca-check-version
-                                   elpaca-build-link
-                                   elpaca-build-autoloads
-                                   elpaca-build-compile
-                                   elpaca-build-docs))))
+                          (if ref-changed
+                              '(:first elpaca-git--fetch
+                                       elpaca-git--checkout-ref
+                                       elpaca-queue-dependencies
+                                       elpaca-check-version
+                                       elpaca-build-link
+                                       elpaca-build-autoloads
+                                       elpaca-build-compile
+                                       elpaca-build-docs)
+                            '(:first elpaca-queue-dependencies
+                                     elpaca-check-version
+                                     elpaca-build-link
+                                     elpaca-build-autoloads
+                                     elpaca-build-compile
+                                     elpaca-build-docs)))))
       ;; If we modify :build, carry through the recipe's own rules, including
       ;; native/external build steps such as pdf-tools' epdfinfo compilation.
-      (when (and declared-build (or ref-changed native-builder))
+      (when (and declared-build (or ref-changed version-changed native-builder))
         (setq rules
               (append rules
                       (if (keywordp (car-safe declared-build))
@@ -507,6 +574,44 @@ Returns a plist with :build set to activation-only steps for unbuilt packages."
         (message "Backpack: Package '%s' is not installed. Run 'backpack ensure'." package)
         '(:build nil)))))
 
+;;; Native compilation cache
+
+(defun backpack--clear-native-compile-cache ()
+  "Delete this Emacs version's native compilation units.
+Only writable entries of `native-comp-eln-load-path' are touched, so
+system-wide read-only directories are left alone.  The units are
+regenerated on demand once the packages have been rebuilt."
+  (when (boundp 'native-comp-eln-load-path)
+    (let ((prefix (concat (regexp-quote emacs-version) "-")))
+      (dolist (dir (bound-and-true-p native-comp-eln-load-path))
+        (when (and (stringp dir)
+                   (file-directory-p dir)
+                   (file-writable-p dir))
+          (dolist (sub (directory-files dir t (concat "^" prefix)))
+            (when (and (file-directory-p sub)
+                       (not (file-symlink-p sub)))
+              (message "Backpack: removing stale native compilation cache %s" sub)
+              (condition-case err
+                  (delete-directory sub t)
+                (error
+                 (message "Backpack: could not remove %s: %s"
+                          sub (error-message-string err)))))))))))
+
+(defun backpack--finalize-build-version (queue)
+  "Record the build Emacs version after QUEUE finishes.
+Drops stale native compilation units when the version changed, and only
+records the new version when no queued package failed, so a failed
+rebuild is retried on the next `backpack ensure'.
+Called from `elpaca-queue-finish-functions' in sync mode."
+  (when (and (backpack-sync-mode-p)
+             (backpack--build-version-mismatch-p))
+    (backpack--clear-native-compile-cache)
+    (unless (cl-some (lambda (entry)
+                       (memq (elpaca<-status (cdr entry))
+                             '(failed error blocked)))
+                     (elpaca-q<-elpacas queue))
+      (backpack--build-version-write))))
+
 ;;; Elpaca mode configuration
 
 (defun backpack--setup-elpaca-for-mode ()
@@ -516,7 +621,8 @@ Returns a plist with :build set to activation-only steps for unbuilt packages."
      ((backpack-sync-mode-p)
       (advice-add 'elpaca-activate :around #'backpack--elpaca-skip-activate-in-sync)
       (add-to-list 'elpaca-recipe-functions #'backpack--recipe-force-rebuild-on-ref-change)
-      (add-hook 'elpaca-queue-finish-functions #'backpack--package-ref-record-queue))
+      (add-hook 'elpaca-queue-finish-functions #'backpack--package-ref-record-queue)
+      (add-hook 'elpaca-queue-finish-functions #'backpack--finalize-build-version))
      ((backpack-normal-mode-p)
       (add-to-list 'elpaca-recipe-functions #'backpack--recipe-skip-unbuilt-in-normal-mode)))))
 
@@ -528,12 +634,19 @@ This checks if the elpaca builds directory exists and has content."
 
 (defun backpack--check-packages-installed ()
   "Check if packages are installed, warn user if sync is needed."
-  (when (and (backpack-normal-mode-p)
-             (backpack--packages-need-sync-p))
-    (display-warning
-     'backpack
-     "Packages are not installed. Run 'backpack ensure' to install them."
-     :warning)))
+  (when (backpack-normal-mode-p)
+    (when (backpack--packages-need-sync-p)
+      (display-warning
+       'backpack
+       "Packages are not installed. Run 'backpack ensure' to install them."
+       :warning))
+    (let ((built-with (backpack--build-version-read)))
+      (when (and built-with (not (equal built-with emacs-version)))
+        (display-warning
+         'backpack
+         (format "Packages were built with Emacs %s but this Emacs is %s. Run 'backpack ensure' to rebuild them."
+                 built-with emacs-version)
+         :warning)))))
 
 (defun backpack--activate-packages ()
   "Activate all queued packages without attempting installation.

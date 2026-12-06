@@ -258,6 +258,18 @@ bin\backpack.cmd ensure    # Windows
     └─ Exits
 ```
 
+Sync mode records the Emacs version that built the packages in
+`.cache/state/build-version.eld` (alongside `package-refs.eld`).  When it differs
+from `emacs-version` — or when the file is missing, so the first run after this
+feature was added rebuilds once — every recipe is forced through the compile
+steps (`backpack--recipe-force-rebuild-on-ref-change`) and the stale native
+compilation units under `.cache/eln/` are deleted
+(`backpack--clear-native-compile-cache`).  This matters because `.elc`/`.eln`
+artifacts are tied to the building Emacs: a package byte-compiled by an older
+Emacs can inline `compat--*` helpers that the newer Emacs never defines (see
+the `compat` gear, which is declared unconditionally for this reason).  Normal
+startup only warns when the recorded version differs; it never rebuilds.
+
 ### Garbage collection (`backpack gc`)
 
 ```
