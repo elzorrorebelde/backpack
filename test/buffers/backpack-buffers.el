@@ -101,5 +101,35 @@
                 (kill-buffer buf)))
             (list current side special)))))
 
+(ert-deftest test-backpack-boring-buffer-p-matches-noise-buffers ()
+  "Known noise buffers are classified as boring."
+  :tags '(backpack buffers)
+  (dolist (name '("*EGLOT (project/backend) events*"
+                  "*EGLOT (project/backend) events*<2>"
+                  "*Flymake diagnostics for `example.rs'*"
+                  "*Messages*"
+                  "*Warnings*"
+                  "*mu4e-last-update*"
+                  "*playerctl*"
+                  "<eca:stderr[project]:1>"
+                  "<eca[project]:1>"
+                  "magit-process: project"))
+    (should (backpack-boring-buffer-p name)))
+  (let ((buf (generate-new-buffer "magit-process: backpack-test")))
+    (unwind-protect
+        (should (backpack-boring-buffer-p buf))
+      (kill-buffer buf))))
+
+(ert-deftest test-backpack-boring-buffer-p-keeps-real-buffers ()
+  "Text and file buffers are not boring."
+  :tags '(backpack buffers)
+  (dolist (name '("example.rs"
+                  "notes.org"
+                  "*mail-summary*"
+                  "<eca-chat[project]:1:0>"
+                  "magit: project"
+                  "magit-diff: project"))
+    (should-not (backpack-boring-buffer-p name))))
+
 (provide 'backpack-buffers-tests)
 ;;; backpack-buffers.el ends here

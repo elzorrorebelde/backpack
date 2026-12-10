@@ -44,6 +44,10 @@
    consult-bookmark
    :preview-key "C-=")
   :config
+  ;; Hide noise buffers (logs, diagnostics, reporting buffers) from the
+  ;; buffer list offered by `consult-buffer' and friends.
+  (mapc (lambda (regexp) (add-to-list 'consult-buffer-filter regexp))
+	backpack-boring-buffer-filters)
   (recentf-mode t)
   (setq xref-show-xrefs-function #'consult-xref
 	xref-show-definitions-function #'consult-xref))

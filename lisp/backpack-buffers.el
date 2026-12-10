@@ -125,6 +125,42 @@ Inspired by `doom-real-buffer-p' from Doom Emacs."
         (not (run-hook-with-args-until-success
               'backpack-unreal-buffer-functions buf)))))))
 
+;;;; Boring buffers
+
+(defvar backpack-boring-buffer-filters
+  (list
+   ;; Language servers and diagnostics
+   "\\`\\*EGLOT (.*) events\\*"
+   "\\`\\*Flymake diagnostics for `.*'\\*"
+   "\\`\\*Warnings\\*\\'"
+   ;; Emacs' own reporting buffers
+   "\\`\\*Messages\\*\\'"
+   "\\`\\*Help\\*\\'"
+   ;; Mail internals
+   "\\`\\*Summary\\*\\'"
+   "\\`\\*mu4e-last-update\\*\\'"
+   "\\`\\*mu4e-sexp-at-point\\*\\'"
+   ;; Package chatter
+   "\\`<eca:stderr\\["
+   "\\`<eca\\["
+   "\\`\\*playerctl\\*\\'"
+   "\\`magit-process: ")
+  "Regexps matching \"boring\" buffers.
+A boring buffer is noise: internal logs, diagnostics and reporting
+buffers that users almost never switch to by hand.  Unlike unreal
+buffers, boring buffers stay perfectly usable and reachable through
+their own commands; they are only hidden from buffer completion (see
+`consult-buffer-filter').")
+
+(defun backpack-boring-buffer-p (buf)
+  "Return non-nil if BUF is a boring buffer.
+BUF is a buffer object or a buffer name.  A buffer is boring when its
+name matches one of `backpack-boring-buffer-filters'."
+  (let ((name (if (bufferp buf) (buffer-name buf) (format "%s" buf))))
+    (and name
+         (cl-some (lambda (regexp) (string-match-p regexp name))
+                  backpack-boring-buffer-filters))))
+
 ;;;; Fallback buffer
 
 (defun backpack-fallback-buffer ()
