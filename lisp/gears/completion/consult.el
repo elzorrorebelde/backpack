@@ -43,11 +43,13 @@
    consult-buffer
    consult-bookmark
    :preview-key "C-=")
-  :config
   ;; Hide noise buffers (logs, diagnostics, reporting buffers) from the
-  ;; buffer list offered by `consult-buffer' and friends.
+  ;; buffer list offered by `consult-buffer' and friends.  This must run
+  ;; after consult is loaded: with `:leaf-defer nil' the `:config' body
+  ;; is evaluated eagerly, before `consult-buffer-filter' exists.
   (mapc (lambda (regexp) (add-to-list 'consult-buffer-filter regexp))
 	backpack-boring-buffer-filters)
+  :config
   (recentf-mode t)
   (setq xref-show-xrefs-function #'consult-xref
 	xref-show-definitions-function #'consult-xref))
