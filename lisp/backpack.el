@@ -136,10 +136,17 @@ one is used, so consecutive firings never share the same timing."
     (or best (backpack--idle-delay))))
 
 (defun backpack--idle-run (entry)
-  "Run one idle queue ENTRY, reporting but not propagating errors."
+  "Run one idle queue ENTRY, reporting but not propagating errors.
+The entry runs with `inhibit-message' bound: it is work that happens
+after startup, so it should not flash the echo area.  The output still
+lands in *Messages*, keeping the setup inspectable afterwards."
   (condition-case err
-      (progn (funcall (nth 1 entry)) nil)
+      (progn
+        (let ((inhibit-message t))
+          (funcall (nth 1 entry)))
+        nil)
     (error
+     ;; Warnings stay visible: only echoed progress is suppressed.
      (display-warning
       'backpack
       (format "Idle setup for %s failed: %s"

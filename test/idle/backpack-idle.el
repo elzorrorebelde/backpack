@@ -121,6 +121,23 @@ Running it there would start servers and load Org inside `ensure'."
      (backpack-idle-run-all)
      (should (equal order '(2 1))))))
 
+(ert-deftest backpack-idle-run-silences-echo-area-but-still-logs ()
+  "Deferred work must not paint the echo area, yet stay in *Messages*."
+  (backpack-idle-test--clean
+   (let ((inhibit-during nil)
+         (noninteractive nil))
+     (backpack-idle-schedule
+      (lambda ()
+        (setq inhibit-during inhibit-message)
+        (message "backpack-idle-test--logged-line"))
+      "quiet")
+     (backpack-idle-run-all)
+     (should inhibit-during)
+     (should (with-current-buffer (get-buffer-create "*Messages*")
+               (save-excursion
+                 (goto-char (point-min))
+                 (search-forward "backpack-idle-test--logged-line" nil t)))))))
+
 (ert-deftest backpack-idle-run-all-clears-queue-and-timer ()
   (backpack-idle-test--clean
    (let ((noninteractive nil))

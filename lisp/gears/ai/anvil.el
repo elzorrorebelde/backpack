@@ -12,6 +12,14 @@
   ;; installed and active -- no need for the old
   ;; `backpack-user-after-init-hook' dance.
   :idle t
+  :preface
+  (defun backpack--anvil-quiet-spawn (orig &rest args)
+    "Run ORIG with ARGS without painting the echo area.
+`anvil-worker-enable' defers `anvil-worker-spawn' with `run-at-time 1',
+so it runs outside the `inhibit-message' binding that Backpack's idle
+queue establishes and would otherwise flash the pool announcement."
+    (let ((inhibit-message t))
+      (apply orig args)))
   :setq
   (anvil-modules . '(worker eval org file host git proc fs emacs text clipboard data net))
   :custom
@@ -37,6 +45,8 @@
     ;; Install/enable/start costs ~0.5 s (module loading included); `:idle t'
     ;; keeps it off the startup path while bringing the server up as soon as
     ;; Emacs is idle.  All three commands are autoloaded, so no `:require'.
+    (unless (advice-member-p #'backpack--anvil-quiet-spawn 'anvil-worker-spawn)
+      (advice-add 'anvil-worker-spawn :around #'backpack--anvil-quiet-spawn))
     (unless (file-exists-p (expand-file-name "anvil-stdio.sh"
                                              anvil-server-install-directory))
       (anvil-server-install))

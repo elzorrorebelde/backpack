@@ -435,9 +435,13 @@ Rules that follow from the profile:
   `gc`, `bench`) nothing is scheduled: `:idle` is runtime setup, and a
   batch run must not start servers or load Org.  `M-x
   backpack-idle-run-all` (or `(backpack-idle-run-all)`) forces pending work
-  now.  Do **not** hand-roll `run-with-idle-timer` in a gear, and do not
-  wrap the body in a `*-start-on-idle` helper: `:idle` already provides the
-  deferral, the error isolation and the post-activation ordering.
+  now.  Bodies run with `inhibit-message' bound, so they never flash the
+  echo area, but everything still lands in `*Messages*`.  Anything the
+  package defers with its own timer (e.g. anvil's `run-at-time 1
+  #'anvil-worker-spawn') escapes that binding and needs its own advice in
+  the gear.  Do **not** hand-roll `run-with-idle-timer` in a gear, and do
+  not wrap the body in a `*-start-on-idle` helper: `:idle` already provides
+  the deferral, the error isolation and the post-activation ordering.
 
   To load the leaf's own library from the deferred body use `:require t`
   (leaf normalises `t` to the leaf name, and keyword ordering keeps the
