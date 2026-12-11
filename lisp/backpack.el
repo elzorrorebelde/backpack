@@ -80,15 +80,183 @@
 
 (leaf-keywords-init)
 
-;;; add additional keywords to leaf block
-;; :doctor defines binaries to check on the user's system
-;; :fonts check what if the fonts needed by a package are installed
-(plist-put leaf-keywords :doctor '`(,@leaf--body))
-
-(plist-put leaf-keywords :fonts '`(,@leaf--body))
+;; Backpack's extra Leaf keywords are installed by
+;; `backpack--register-leaf-keywords' further down (after the idle queue is
+;; defined), because `leaf-keywords-init' rebuilds `leaf-keywords' from
+;; scratch and would otherwise drop them on a second call.
 
 ;; alias :ensure to :elpaca
 (setq leaf-alias-keyword-alist '((:ensure . :elpaca)))
+
+;;; Idle scheduling (`:idle' keyword)
+;;
+;; `:idle' keeps a heavy leaf body off the startup critical path without
+;; leaving startup: `:elpaca' expands before the rest of the leaf, so the
+;; package is still queued and installed (`backpack ensure' is unaffected),
+;; but the body itself runs from a timer once Emacs has been idle.
+;;
+;; Because the template expands *inside* the `elpaca' body, the timer can
+;; only be created once elpaca has finished installing and activating the
+;; package: `elpaca--expand-declaration' stores the body forms in
+;; `elpaca-q<-forms' and `elpaca--finalize-queue' runs them afterwards.  That
+;; makes "timer fires against a half-installed package" impossible by
+;; construction.
+;;
+;; A single shared queue drains one entry per firing, so several gears never
+;; land in the same idle window and add up to one visible pause.
+
+(defconst backpack--idle-min-delay 0.1
+  "Lower bound, in seconds, for the delay of `:idle' work.")
+
+(defconst backpack--idle-max-delay 0.5
+  "Upper bound, in seconds, for the delay of `:idle' work.")
+
+(defvar backpack--idle-queue nil
+  "Pending `:idle' work, as entries (LABEL FUNCTION DELAY).
+DELAY is an explicit number of seconds, or nil for a random delay.")
+
+(defvar backpack--idle-timer nil
+  "Timer arming `backpack--idle-drain', or nil when nothing is pending.")
+
+(defun backpack--idle-delay ()
+  "Return a fresh random delay between the `:idle' bounds."
+  (let ((steps (round (* 1000 (- backpack--idle-max-delay
+                                 backpack--idle-min-delay)))))
+    (+ backpack--idle-min-delay (/ (float (random (1+ steps))) 1000.0))))
+
+(defun backpack--idle-next-delay ()
+  "Return the delay to arm the idle timer with.
+The smallest explicit delay still pending wins; otherwise a fresh random
+one is used, so consecutive firings never share the same timing."
+  (let ((best nil))
+    (dolist (entry backpack--idle-queue)
+      (let ((delay (nth 2 entry)))
+        (when (and delay (or (null best) (< delay best)))
+          (setq best delay))))
+    (or best (backpack--idle-delay))))
+
+(defun backpack--idle-run (entry)
+  "Run one idle queue ENTRY, reporting but not propagating errors."
+  (condition-case err
+      (progn (funcall (nth 1 entry)) nil)
+    (error
+     (display-warning
+      'backpack
+      (format "Idle setup for %s failed: %s"
+              (nth 0 entry) (error-message-string err)))
+     nil)))
+
+(defun backpack--idle-drain ()
+  "Run one queued idle function, then re-arm if work remains."
+  (setq backpack--idle-timer nil)
+  (when backpack--idle-queue
+    (backpack--idle-run (pop backpack--idle-queue)))
+  (when backpack--idle-queue
+    (setq backpack--idle-timer
+          (run-with-idle-timer (backpack--idle-next-delay)
+                               nil #'backpack--idle-drain))))
+
+(defun backpack-idle-schedule (function &optional label delay)
+  "Run FUNCTION from Backpack's shared idle queue.
+LABEL, a string, identifies the work in warnings.  DELAY, when a number,
+overrides the random 0.1-0.5 s delay of that entry.
+
+Batch sessions never go idle, and `:idle' describes runtime setup (start
+a server, load Org, define pens).  A batch run -- `ensure', `gc',
+`bench' -- must not do any of that, so nothing is scheduled there;
+`backpack-idle-run-all' is the explicit way to force the work."
+  (unless noninteractive
+    (setq backpack--idle-queue
+          (append backpack--idle-queue
+                  (list (list (or label "background work") function delay))))
+    (unless backpack--idle-timer
+      (setq backpack--idle-timer
+            (run-with-idle-timer (backpack--idle-next-delay)
+                                 nil #'backpack--idle-drain)))))
+
+(defun backpack-idle-run-all ()
+  "Run all pending idle work now, in order, and stop the timer.
+Useful in tests, from `M-x', and whenever a command depends on setup
+that was scheduled with `:idle'."
+  (interactive)
+  (when (timerp backpack--idle-timer)
+    (cancel-timer backpack--idle-timer))
+  (setq backpack--idle-timer nil)
+  (let (entry)
+    (while (setq entry (pop backpack--idle-queue))
+      (backpack--idle-run entry)))
+  (when (called-interactively-p 'interactive)
+    (message "Backpack: ran all pending idle work")))
+
+(defconst backpack--idle-leaf-template
+  '(let ((label (symbol-name leaf--name))
+         ;; `:idle t' -- the documented form -- means "use the random
+         ;; delay".  `:idle <number>' pins that many seconds instead.
+         ;; A keyword with a nil value would be dropped silently by
+         ;; `leaf-sort-values-plist' if registration ever went missing,
+         ;; so the explicit `t' also fails loudly in that case.
+         (delay (car leaf--value)))
+     (when leaf--body
+       ;; Emit the call; never run the body here.  leaf `eval's this
+       ;; template at macro-expansion time, so any side effect would leak
+       ;; into the generated code.  Return a one-element *list of forms*:
+       ;; leaf splices it into the body, so a bare form would be flattened
+       ;; into its parts.
+       `((backpack-idle-schedule
+          (lambda () ,@leaf--body)
+          ,label
+          ,(and (numberp delay) delay)))))
+  "Template installed as the `:idle' keyword in `leaf-keywords'.
+Usage is `:idle t' (random 0.1-0.5 s delay) or `:idle <seconds>' to pin
+the delay.  It is a form, not code: leaf evaluates it with `leaf--body',
+`leaf--value' and `leaf--name' bound, and it must return the form to
+emit.")
+
+(defun backpack--register-idle-keyword ()
+  "Install `:idle' into `leaf-keywords', immediately before `:require'.
+Leaf expands keywords from the right of the plist inwards, so whatever
+sits *after* `:idle' in the plist -- `:require', `:global-minor-mode',
+`:setq', `:config', `:defer-config' -- ends up inside the idle timer,
+while `:bind', `:hook', `:mode', `:commands' and `:custom' stay on the
+startup path.  That split is what makes `:idle' safe: key bindings and
+mode hooks are registered immediately, only the load-forcing part waits."
+  (unless (plist-member leaf-keywords :idle)
+    (let ((rest leaf-keywords)
+          (out nil)
+          (done nil))
+      (while rest
+        (cond
+         ((and (not done) (eq (car rest) :require))
+          (setq out (append out (list :idle backpack--idle-leaf-template))
+                done t))
+         ((setq out (append out (list (car rest) (cadr rest)))
+                rest (cddr rest)))))
+      (unless done
+        (display-warning 'backpack
+                         "`:idle' installed in fallback position: leaf's keyword order changed")
+        (setq out (append out (list :idle backpack--idle-leaf-template))))
+      (setq leaf-keywords out))))
+
+(defun backpack--register-leaf-keywords ()
+  "Install Backpack's additions into `leaf-keywords'.
+Idempotent, and re-run after every `leaf-keywords-init' (see the advice
+below): that function restores `leaf-keywords' from its raw value, which
+drops anything installed on top of it.
+
+`:doctor' and `:fonts' are metadata-only: their templates pass the body
+through untouched.  Registering them exists so leaf accepts the keywords
+and `backpack-inventory' can read them."
+  ;; `:doctor' defines binaries to check on the user's system.
+  ;; `:fonts' declares the fonts a feature needs.
+  (unless (plist-member leaf-keywords :doctor)
+    (plist-put leaf-keywords :doctor '`(,@leaf--body)))
+  (unless (plist-member leaf-keywords :fonts)
+    (plist-put leaf-keywords :fonts '`(,@leaf--body)))
+  (backpack--register-idle-keyword))
+
+(advice-add 'leaf-keywords-init :after #'backpack--register-leaf-keywords)
+
+(backpack--register-leaf-keywords)
 
 ;;; Backpack mode management
 ;; NOTE: This must be defined BEFORE the leaf advice below

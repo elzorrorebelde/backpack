@@ -414,16 +414,81 @@ Rules that follow from the profile:
   package.** `:defer-config (require 'citar-latex nil t)` expands to
   `(eval-after-load 'citar '(progn (require 'citar-latex nil t)))`. That is
   how `citar-latex` (AUCTeX `tex` + `dbus`, ~380 ms) stays out of startup.
-- **leaf has no `:defer`, `:demand` or `:idle` keyword** (check the real
-  list with `(leaf-plist-keys leaf-keywords)`; leaf-keywords.el adds
-  `:elpaca`/`:straight`, Backpack adds `:doctor`/`:fonts`). For work that
-  must happen after startup but is not tied to a feature loading, use an
-  idle timer in the leaf body — `(run-with-idle-timer 0.5 nil #'fn)` — as
-  `anvil` and `org-remark` do.
-- **Avoid `:require t` and `:require <pkg>` in gear leaf blocks.** They are
-  aliases for "load this at activation". `terraform-ts-mode` requires
+- **Use `:idle` for work that must happen after startup but is not tied to
+  a feature loading.** It queues the leaf body on Backpack's shared idle
+  queue (`backpack-idle-schedule`, one entry per firing, random 0.1-0.5 s
+  delay) instead of running it at package activation:
+
+  ```elisp
+  (leaf anvil
+    :ensure (anvil ...)
+    :idle t                      ; body runs from the idle queue
+    :config (anvil-enable))
+  ```
+
+  The keyword is registered immediately before `:require` in
+  `leaf-keywords`, which is what makes it safe: `:bind`, `:hook`, `:mode`,
+  `:commands` and `:custom` stay on the startup path, while `:require`,
+  `:global-minor-mode`, `:setq`, `:config` and `:defer-config` wait.  Since
+  the template expands *inside* the `elpaca` form, the timer cannot be
+  created before the package is installed and active.  In batch (`ensure`,
+  `gc`, `bench`) nothing is scheduled: `:idle` is runtime setup, and a
+  batch run must not start servers or load Org.  `M-x
+  backpack-idle-run-all` (or `(backpack-idle-run-all)`) forces pending work
+  now.  Do **not** hand-roll `run-with-idle-timer` in a gear, and do not
+  wrap the body in a `*-start-on-idle` helper: `:idle` already provides the
+  deferral, the error isolation and the post-activation ordering.
+
+  To load the leaf's own library from the deferred body use `:require t`
+  (leaf normalises `t` to the leaf name, and keyword ordering keeps the
+  `require` inside the idle lambda).  `:defer-config` anchors on the leaf's
+  own name, so on its own it only runs if something *else* loads the
+  package; use it when such a wake-up path exists, as `org-remark` does.
+- **Prefer `:defer-config` when the package already has a wake-up path.**
+  `org-remark` is the model: its `:bind`ings autoload the commands, and
+  `org-remark-global-tracking-mode` installs a `find-file-hook` that loads
+  the library (and Org) the first time a file with a notes file is visited.
+  The pens then live in `:defer-config`, which fires whenever the library
+  loads, whoever loads it.  Result: nothing of org-remark on the startup
+  path, and passive highlighting still works.
+- **Bind with full key sequences, never with a Backpack-owned keymap.**
+  `:bind-keymap` passes the leaf name as the package and therefore emits
+  `(require <leaf-name>)` at activation (that loaded org-remark and Org,
+  ~240 ms).  The keymap form of `:bind` -- `(:my-map "m" . cmd)` -- injects
+  `:package <leaf-name>` and wraps the keys in `eval-after-load`, so they
+  stay dead until the library loads, which is exactly what the keys should
+  be triggering.  Plain entries with the whole sequence bind immediately,
+  register the autoloads, and remain visible to `backpack-inventory`:
+
+  ```elisp
+  :bind
+  ("C-c m m" . org-remark-mark)
+  ("C-c m o" . org-remark-open)
+  ```
+
+  One binding per `:bind` keyword -- the inventory parser expects that
+  shape.
+- **`:global-minor-mode` escapes the automatic deferral; `:config` does
+  not.** Any of `:bind`/`:hook`/`:mode`/`:commands` makes leaf wrap the
+  accumulated body in `eval-after-load <leaf-name>`.  Keywords expanded
+  *after* `:leaf-defer` in the plist -- `:global-minor-mode` among them --
+  are emitted outside that wrap, which is why `org-remark` can enable its
+  tracking mode at activation while its `:config` waits for the library.
+  Everything else that must run at activation needs `:leaf-defer nil`.
+- **Backpack's leaf keywords must survive `leaf-keywords-init`.** That
+  function rebuilds `leaf-keywords` from its raw value, so
+  `backpack--register-leaf-keywords` is re-run by an `:after` advice; keep
+  new keyword registrations inside it rather than calling `plist-put` at
+  top level.
+- **leaf has no `:defer` or `:demand` keyword** (check the real list with
+  `(leaf-plist-keys leaf-keywords)`; leaf-keywords.el adds
+  `:elpaca`/`:straight`, Backpack adds `:doctor`/`:fonts`/`:idle`).
+- **Avoid `:require t` and `:require <pkg>` on the startup path.** They
+  are aliases for "load this at activation".  `terraform-ts-mode` requires
   `eglot` at load time, and on a graphical frame that costs ~2 s of
-  `internal-char-font`.
+  `internal-char-font`.  Inside a deferred body (`:idle t`, `:after`) the
+  keyword ordering moves the `require` off the startup path, which is where
+  it is useful.
 - **`(require 'heavy-pkg)` in a leaf `:config` body is eager too.** Use
   `with-eval-after-load` or the library's own mode hook instead.
 - **Heavy helpers belong on an idle timer**, not on
@@ -446,11 +511,17 @@ Rules that follow from the profile:
 
 ### Custom leaf Keywords
 
-Backpack extends leaf.el with two custom keywords:
+Backpack extends leaf.el with three custom keywords:
 
 - **`:doctor`** -- Declares external binaries used by a feature.
 - **`:fonts`** -- Declares fonts required by a feature. Takes cons pairs of
   `("font-name" . "description")`.
+- **`:idle`** -- `:idle t` (or `:idle <seconds>`) runs the leaf body
+  (everything from `:require` on) from
+  Backpack's shared idle queue instead of at package activation. Use the
+  explicit `t`: a nil-valued unknown keyword is dropped silently, so
+  `:idle` alone would hide a broken registration. See
+  "Startup Cost Rules" for the exact split and for the batch behaviour.
 
 These keywords are metadata-only during normal load. They are parsed by
 `backpack-inventory.el` for the self-documenting help system.
