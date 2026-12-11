@@ -90,6 +90,14 @@ Package-specific setup instructions and implementation belong in the correspondi
 
 Press `C-h I` or run `M-x backpack-inventory` to browse all available pouches, gears and flags interactively. The inventory shows what's enabled in your configuration, what's available, and how to configure each feature -- including flags, external tools, required fonts, and pinned package versions.
 
+### Profiling startup time (development)
+
+Run `backpack profile` to launch a real (non-daemon) Emacs, measure every step of its startup, and print a report. Add `--tty` to force a terminal Emacs, `--keep-open` to leave the report open in the GUI, or `--json` to print the same report as machine-readable JSON for LLMs and other tools.
+
+The report covers the phase timeline, core and gear file loads, elpaca package activation (including per-step timings), deferred forms from your init file, startup hooks, GC, the hottest functions from a CPU profile, and the time until the first buffer is actually displayed. Results are also saved under `.cache/etc/startup/` as `.eld` (readable data), `.txt` (human report), `.json` (structured report) and a raw CPU profile.
+
+The profiler is strictly opt-in: `backpack profile` launches a separate Emacs with an internal child signal, so normal startups pay nothing for it and there is no user-facing environment variable to set. It never runs in `--batch` or `--daemon` sessions. See `AGENTS.md` for the full list of measurements and caveats.
+
 ## What's in the Backpack?
 
 Backpack is self-documenting. Rather than maintaining a static list of features here, run `M-x backpack-inventory` (or `C-h I`) inside Emacs to see everything that's available. The inventory browser lets you navigate pouches, drill into gears, and inspect flags, external tool requirements, fonts, example `gear!` snippets, and pinned package refs -- all extracted automatically from the source code.

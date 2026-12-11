@@ -13,6 +13,9 @@ if [ -z "$ACTION" ]; then
     echo "  ensure        Install and build all packages (without activation)" >&2
     echo "  gc [--dry-run] Remove orphaned packages no longer needed by configuration" >&2
     echo "  bench          Run the Backpack benchmark suite (A/B vs :os windows)" >&2
+    echo "  profile [--tty] [--keep-open] [--json]" >&2
+    echo "                Profile a real startup and print the report" >&2
+    echo "                (--json prints machine-readable JSON)" >&2
     exit 1
 fi
 
@@ -56,6 +59,91 @@ elif [ "$ACTION" = "gc" ]; then
         -l "$BACKPACK_DIR/gc.el"
     exit $?
 
+elif [ "$ACTION" = "profile" ]; then
+    shift
+    PROF_TTY=0
+    PROF_KEEP_OPEN=0
+    PROF_JSON=0
+    for arg in "$@"; do
+        case "$arg" in
+            --tty) PROF_TTY=1 ;;
+            --keep-open) PROF_KEEP_OPEN=1 ;;
+            --json) PROF_JSON=1 ;;
+            *)
+                echo "Error: unknown profile flag '$arg'" >&2
+                echo "Usage: $0 profile [--tty] [--keep-open] [--json]" >&2
+                exit 1
+                ;;
+        esac
+    done
+
+    if [ "$PROF_JSON" -eq 1 ] && [ "$PROF_KEEP_OPEN" -eq 1 ]; then
+        echo "Error: --json cannot be combined with --keep-open" >&2
+        exit 1
+    fi
+
+    OUTDIR="$BACKPACK_DIR/.cache/etc/startup"
+    mkdir -p "$OUTDIR"
+    LOG=$(mktemp)
+    MARKER=$(mktemp)
+
+    if [ "$PROF_JSON" -eq 0 ]; then
+        echo "Backpack: Profiling a real Emacs startup..."
+        echo "Backpack directory: $BACKPACK_DIR"
+        echo ""
+    fi
+
+    export BACKPACK_INTERNAL_PROFILE_STARTUP=1
+
+    set -- --init-directory "$BACKPACK_DIR/"
+    if [ "$PROF_JSON" -eq 1 ]; then
+        set -- "$@" --eval "(setq backpack-startup-profile--exit t backpack-startup-profile--show nil backpack-startup-profile--json t)"
+    elif [ "$PROF_KEEP_OPEN" -eq 1 ]; then
+        set -- "$@" --eval "(setq backpack-startup-profile--exit nil backpack-startup-profile--show t)"
+    else
+        set -- "$@" --eval "(setq backpack-startup-profile--exit t backpack-startup-profile--show nil)"
+    fi
+    if [ "$PROF_TTY" -eq 1 ]; then
+        set -- "$@" -nw
+    fi
+
+    STATUS=0
+    "${EMACS:-emacs}" "$@" >"$LOG" 2>&1 || STATUS=$?
+
+    if [ "$PROF_JSON" -eq 1 ]; then
+        # JSON is written to a file by the child; stdout may contain terminal
+        # control sequences, so never mix it into the JSON output.
+        NEWJSON=$(find "$OUTDIR" -maxdepth 1 -name '*.json' -newer "$MARKER" -print 2>/dev/null | sort | tail -n 1)
+        if [ -n "$NEWJSON" ] && [ -f "$NEWJSON" ]; then
+            cat "$NEWJSON"
+        else
+            echo "Error: no JSON startup profile was produced" >&2
+            [ -s "$LOG" ] && cat "$LOG" >&2
+            [ "$STATUS" -eq 0 ] && STATUS=1
+        fi
+    else
+        # The profile itself was printed when running in exit mode; if it was
+        # not (e.g. --keep-open), fall back to the newest report file.
+        if [ -s "$LOG" ] && ! grep -q "Backpack startup profile" "$LOG"; then
+            cat "$LOG"
+        fi
+
+        NEWEST=$(find "$OUTDIR" -maxdepth 1 -name 'startup-*.txt' -newer "$MARKER" -print 2>/dev/null | sort | tail -n 1)
+        if [ -n "$NEWEST" ] && [ -f "$NEWEST" ]; then
+            if ! grep -q "Backpack startup profile" "$LOG"; then
+                cat "$NEWEST"
+            fi
+        elif [ -f "$OUTDIR/last.txt" ]; then
+            cat "$OUTDIR/last.txt"
+        else
+            echo "Error: no startup profile was produced" >&2
+            [ "$STATUS" -eq 0 ] && STATUS=1
+        fi
+    fi
+
+    rm -f "$LOG" "$MARKER"
+    exit "$STATUS"
+
 elif [ "$ACTION" = "bench" ]; then
     echo "Backpack: Running benchmark suite..."
     echo "Backpack directory: $BACKPACK_DIR"
@@ -71,6 +159,6 @@ elif [ "$ACTION" = "bench" ]; then
 
 else
     echo "Error: unknown action '$ACTION'" >&2
-    echo "Available actions: ensure, gc, bench" >&2
+    echo "Available actions: ensure, gc, bench, profile" >&2
     exit 1
 fi

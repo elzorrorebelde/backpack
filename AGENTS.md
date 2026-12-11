@@ -65,6 +65,7 @@ All live under `lisp/`:
 | `backpack-email-utils.el` | `backpack/mu4e-easy-context` helper macro                                                                          |
 | `backpack-inventory.el`   | Self-documenting inventory browser (`M-x backpack-inventory`)                                                      |
 | `backpack-yaml-ls.el`     | yaml-language-server LSP protocol extensions for Eglot (schema selection, schema browsing)                         |
+| `backpack-startup-profile.el` | Opt-in startup profiler: phase timeline, load/require tree, elpaca steps, init forms, CPU profile, first-buffer time |
 
 ### Gear Files
 
@@ -93,6 +94,7 @@ emacs-backpack/
 │   ├── backpack-inventory.el     # Self-documenting inventory browser
 │   ├── backpack-treesit.el        # Tree-sitter grammar declaration, installation, and introspection
 │   ├── backpack-yaml-ls.el        # yaml-language-server LSP protocol extensions
+│   ├── backpack-startup-profile.el # Dev-only startup profiler (backpack profile)
 │   └── gears/                     # All feature modules, organised by pouch
 │       ├── config/
 │       │   └── default.el
@@ -152,8 +154,8 @@ emacs-backpack/
 │   └── leaf-keywords.el/          # Extended leaf keywords
 │
 ├── bin/
-│   ├── backpack                   # Shell CLI for Unix (ensure, gc, bench)
-│   └── backpack.cmd               # Batch CLI for Windows (ensure, gc, bench)
+│   ├── backpack                   # Shell CLI for Unix (ensure, gc, bench, profile)
+│   └── backpack.cmd               # Batch CLI for Windows (ensure, gc, bench, profile)
 │
 ├── test/
 │   ├── all-tests.el               # Test runner
@@ -162,6 +164,8 @@ emacs-backpack/
 │   │   └── backpack-pouch.el      # Unit tests for gear!/gearp! and backpack--extract-gear-form
 │   ├── treesit/
 │   │   └── backpack-treesit.el    # Unit tests for tree-sitter grammar handling
+│   ├── startup/
+│   │   └── backpack-startup-profile.el  # Unit tests for the startup profiler
 │   └── benchmark/                 # A/B performance benchmark suite (backpack bench)
 │       ├── backpack-bench-harness.el  # Timing, stats, table & history output
 │       ├── backpack-bench-defs.el     # Windows-focused A/B benchmark pairs
@@ -172,7 +176,7 @@ emacs-backpack/
 │   └── for-each-emacs.sh          # Run tests against multiple Emacs versions
 │
 ├── .cache/                        # Runtime cache (gitignored)
-│   ├── etc/                       # Important data files
+│   ├── etc/                       # Important data files (incl. startup profile runs)
 │   └── nonessentials/             # Deletable cache (elpaca builds, tree-sitter grammars)
 │
 ├── devenv.nix                     # Nix dev environment (Emacs 29.1 through rolling)
@@ -703,6 +707,69 @@ Guidelines:
 - Use `backpack-emacs-dir` (not `user-emacs-directory`) for any path that
   must resolve to the repo root; `backpack-defaults.el` rebinds
   `user-emacs-directory` to live inside `.cache/` early in startup.
+
+## Startup profiling
+
+Backpack ships an opt-in development profiler for real, non-daemon startups.
+The only public entry point is `backpack profile`, which launches a separate
+child Emacs to avoid contaminating the current session.  The child is signalled
+through an internal environment variable; that variable is an implementation
+detail, not a supported user-facing option.  Normal starts never load the
+module.
+
+```sh
+bin/backpack profile                # profile a GUI startup and print the report
+bin/backpack profile --tty          # force a terminal Emacs
+bin/backpack profile --keep-open    # leave the report open in the GUI
+bin/backpack profile --json         # print the structured JSON report
+```
+
+When the run finishes (first idle after `window-setup-hook`, i.e. after the
+first redisplay), the profiler writes under `.cache/etc/startup/`:
+
+- `startup-YYYYMMDD-HHMMSS.eld` -- full readable event log.
+- `startup-YYYYMMDD-HHMMSS.txt` -- human report (what `backpack profile` prints).
+- `startup-YYYYMMDD-HHMMSS.json` -- the same report as structured JSON, used by
+  `backpack profile --json`.
+- `startup-YYYYMMDD-HHMMSS-cpu.eld` -- raw `profiler.el` CPU profile.
+- `last.eld` / `last.txt` / `last.json` -- copies of the latest run.
+
+and opens `*Backpack Startup Profile*` in a right side window. In that buffer:
+`q` closes, `t` toggles flat/tree views, `c` opens the standard
+`*CPU-Profiler-Report*`, `w` writes another `.txt` copy.
+
+What is measured (seconds from `before-init-time`):
+
+- phase marks inserted in `early-init.el`, `backpack.el` and the gear loader;
+- every `load` and (newly loaded) `require`, with total/self/GC time and a
+  parent link, benchmark-init style;
+- startup hook spans (`before-init-hook`, `after-init-hook`,
+  `emacs-startup-hook`, `window-setup-hook`, Backpack and elpaca hooks);
+- elpaca queues, packages and per-package build/activation steps, read from
+  elpaca's own event log;
+- every deferred form from the user's init file;
+- a CPU profile with the hottest functions;
+- the first buffer actually displayed and the first-idle timestamp.
+
+Notes and limitations:
+
+- Only interactive, non-daemon sessions are profiled.  `--batch`
+  (`ensure`/`gc`/`bench`) and `--daemon` never load the module.
+- While profiling, Backpack does **not** set `inhibit-redisplay` during
+  startup, so "time to first buffer" is the real visible moment.  This is
+  intentionally different from a normal start.
+- Advice and CPU sampling add overhead; compare profiled runs with each
+  other, not against the normal `Backpack initialized in Ns` message.
+- A profiler error is swallowed and counted; after repeated errors collection
+  stops, but the report is still written so startup is never blocked.
+- `backpack profile` controls whether the report opens and whether the child
+  exits after writing by setting private variables through `--eval`; there is
+  no user-facing environment knob.
+- `backpack profile --json` implies a one-shot run (it cannot be combined with
+  `--keep-open`).  It prints only JSON to stdout: a top-level object with
+  `schema_version`, `summary`, `phases`, `hooks`, `elpaca`, `loads`, `gears`,
+  `user_forms` and `cpu`.  All `*_seconds` fields are seconds since
+  `before-init-time`.
 
 ## Key Conventions and Rules
 

@@ -36,8 +36,9 @@ set "emacs_dir="
 if "%ACTION%"=="ensure" goto :ensure
 if "%ACTION%"=="gc" goto :gc
 if "%ACTION%"=="bench" goto :bench
+if "%ACTION%"=="profile" goto :profile
 echo Error: unknown action '%ACTION%'>&2
-echo Available actions: ensure, gc, bench>&2
+echo Available actions: ensure, gc, bench, profile>&2
 exit /b 1
 
 :ensure
@@ -61,6 +62,84 @@ echo.
 emacs --batch --eval "(setq user-emacs-directory \"%BACKPACK_DIR_FWD%/\")" --eval "(setq backpack-gc-dry-run !DRY_RUN!)" -l "%BACKPACK_DIR_FWD%/gc.el"
 exit /b %errorlevel%
 
+:profile
+shift
+set "PROF_KEEP_OPEN=0"
+set "PROF_TTY=0"
+set "PROF_JSON=0"
+:profile_parse_args
+if "%~1"=="" goto :profile_run
+if /I "%~1"=="--keep-open" set "PROF_KEEP_OPEN=1"
+if /I "%~1"=="--tty" set "PROF_TTY=1"
+if /I "%~1"=="--json" set "PROF_JSON=1"
+if /I not "%~1"=="--keep-open" if /I not "%~1"=="--tty" if /I not "%~1"=="--json" (
+    echo Error: unknown profile flag '%~1'>&2
+    echo Usage: backpack profile [--tty] [--keep-open] [--json]>&2
+    exit /b 1
+)
+shift
+goto :profile_parse_args
+
+:profile_run
+if "!PROF_JSON!"=="1" if "!PROF_KEEP_OPEN!"=="1" (
+    echo Error: --json cannot be combined with --keep-open>&2
+    exit /b 1
+)
+set "PROF_ARGS="
+if "!PROF_TTY!"=="1" set "PROF_ARGS=-nw"
+
+set "OUTDIR=%BACKPACK_DIR%\.cache\etc\startup"
+if not exist "%OUTDIR%" mkdir "%OUTDIR%"
+
+if "!PROF_JSON!"=="0" (
+    echo Backpack: Profiling a real Emacs startup...
+    echo Backpack directory: %BACKPACK_DIR%
+    echo.
+)
+
+set "BACKPACK_INTERNAL_PROFILE_STARTUP=1"
+if "!PROF_JSON!"=="1" (
+    set "PROF_EVAL=(setq backpack-startup-profile--exit t backpack-startup-profile--show nil backpack-startup-profile--json t)"
+) else if "!PROF_KEEP_OPEN!"=="1" (
+    set "PROF_EVAL=(setq backpack-startup-profile--exit nil backpack-startup-profile--show t)"
+) else (
+    set "PROF_EVAL=(setq backpack-startup-profile--exit t backpack-startup-profile--show nil)"
+)
+
+start /wait "" emacs.exe --init-directory "%BACKPACK_DIR_FWD%/" --eval "!PROF_EVAL!" !PROF_ARGS!
+set "STATUS=!errorlevel!"
+
+if "!PROF_JSON!"=="1" (
+    REM JSON is written to a file; never mix terminal output into it.
+    set "NEWEST="
+    for /f "delims=" %%F in ('dir /b /o-d "%OUTDIR%\*.json" 2^>nul') do (
+        if not defined NEWEST set "NEWEST=%OUTDIR%\%%F"
+    )
+    if defined NEWEST (
+        type "!NEWEST!"
+    ) else if exist "%OUTDIR%\last.json" (
+        type "%OUTDIR%\last.json"
+    ) else (
+        echo Error: no JSON startup profile was produced>&2
+        if "!STATUS!"=="0" set "STATUS=1"
+    )
+) else (
+    REM Newest profile written by this run.
+    set "NEWEST="
+    for /f "delims=" %%F in ('dir /b /o-d "%OUTDIR%\startup-*.txt" 2^>nul') do (
+        if not defined NEWEST set "NEWEST=%OUTDIR%\%%F"
+    )
+    if defined NEWEST (
+        type "!NEWEST!"
+    ) else if exist "%OUTDIR%\last.txt" (
+        type "%OUTDIR%\last.txt"
+    ) else (
+        echo Error: no startup profile was produced>&2
+        if "!STATUS!"=="0" set "STATUS=1"
+    )
+)
+exit /b !STATUS!
+
 :bench
 echo Backpack: Running benchmark suite...
 echo Backpack directory: %BACKPACK_DIR%
@@ -79,4 +158,7 @@ echo Available actions:>&2
 echo   ensure          Install and build all packages ^(without activation^)>&2
 echo   gc [--dry-run]  Remove orphaned packages no longer needed>&2
 echo   bench           Run the Backpack benchmark suite ^(A/B vs :os windows^)>&2
+echo   profile [--tty] [--keep-open] [--json]>&2
+echo                   Profile a real startup and print the report>&2
+echo                   ^(--json prints machine-readable JSON^)>&2
 exit /b 1

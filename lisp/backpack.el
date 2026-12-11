@@ -105,6 +105,20 @@ Possible values:
 (defvar backpack-init-time nil
   "The time it took to initialize Backpack.")
 
+;;; Startup profiler integration
+
+(defun backpack--profile-mark (name)
+  "Record a startup profiler checkpoint called NAME.
+No-op unless `backpack-startup-profile' is loaded and active."
+  (when (fboundp 'backpack-startup-profile-mark)
+    (backpack-startup-profile-mark name)))
+
+(defun backpack--profile-eval (form)
+  "Evaluate FORM, letting the startup profiler time it when active."
+  (if (fboundp 'backpack-startup-profile-eval)
+      (backpack-startup-profile-eval form)
+    (eval form)))
+
 (defgroup backpack nil
   "A self-documenting GNU Emacs starter kit inspired after Bedrock and Doom."
   :link '(url-link "https://github.com/shackra/backpack"))
@@ -178,6 +192,8 @@ from `emacs-version'.")
 (backpack--register-native-module-leaf-keyword)
 (require 'backpack-gc)
 
+(backpack--profile-mark "backpack-core")
+
 ;;
 ;;; Startup optimizations
 ;;; copied straight from Doom Emacs 👀
@@ -223,8 +239,12 @@ from `emacs-version'.")
       (setq-default mode-line-format nil)
       (dolist (buf (buffer-list))
         (with-current-buffer buf (setq mode-line-format nil)))
-      (setq-default inhibit-redisplay t
-                    inhibit-message t)
+      (setq-default inhibit-message t)
+      ;; Keep the normal first redisplay while profiling so "time to first
+      ;; buffer shown" reflects reality instead of the first keystroke.
+      (unless (and (fboundp 'backpack-startup-profile-active-p)
+                   (backpack-startup-profile-active-p))
+        (setq-default inhibit-redisplay t))
       (defun backpack--reset-inhibited-vars-h ()
         (setq-default inhibit-redisplay nil
                       inhibit-message nil)
@@ -301,6 +321,8 @@ The behavior depends on `backpack-mode':
 		backpack-data-dir
 		backpack-tree-sitter-installation-dir)))
 
+  (backpack--profile-mark "start-directories")
+
   (if interactive?
       (progn
 	;; Configure appropriate hook based on mode
@@ -315,17 +337,22 @@ The behavior depends on `backpack-mode':
 	;; last hook to run in Emacs' startup process.
 	(advice-add #'command-line-1 :after #'backpack-finalize)
 
+	(backpack--profile-mark "start-mode")
+
 	;; load user's private configuration
 	(let ((init-file (expand-file-name "init.el" backpack-user-dir)))
 	  (if (file-exists-p init-file)
               (pcase-let ((`(,gear-form . ,rest-forms)
                            (backpack--extract-gear-form init-file)))
+                (backpack--profile-mark "user-config-read")
                 ;; Evaluate the gear! declaration first so backpack--gear
                 ;; is populated before gears load
                 (when gear-form
                   (eval gear-form))
+                (backpack--profile-mark "gear-declaration")
                 ;; Load gears -- their defaults are set based on backpack--gear
                 (backpack-load-gear-files)
+                (backpack--profile-mark "gear-files")
                 ;; Defer user customizations until AFTER package activation
                 ;; (backpack-user-after-init-hook runs after
                 ;; backpack-after-init-hook, which activates packages via
@@ -337,11 +364,14 @@ The behavior depends on `backpack-mode':
                 (add-hook 'backpack-user-after-init-hook
                           (lambda ()
                             (dolist (form rest-forms)
-                              (eval form)))))
+                              (backpack--profile-eval form))))
+                (backpack--profile-mark "user-forms-registered"))
             ;; No init file: load gears with empty configuration
-            (backpack-load-gear-files)))
+            (backpack-load-gear-files)
+            (backpack--profile-mark "gear-files")))
 	;; load custom file
-	(load custom-file t))
+	(load custom-file t)
+	(backpack--profile-mark "custom-file"))
     (progn ;; CLI/batch mode
       nil))
 
@@ -358,30 +388,36 @@ The behavior depends on `backpack-mode':
 	(define-advice startup--load-user-init-file (:before (&rest _) load-site-files 100)
 	  (funcall site-loader))
       (funcall site-loader)))
+  (backpack--profile-mark "backpack-start-done")
   t)
 
 (defun backpack-finalize (&rest _)
   "After the startup process finalizes."
+  (backpack--profile-mark "finalize")
   (setq backpack-init-time (float-time (time-subtract (current-time) before-init-time)))
 
   ;; Run backpack hooks which will trigger package processing
   (run-hooks 'backpack-after-init-hook)
+  (backpack--profile-mark "package-activation")
 
   ;; Run user-facing hook after packages are fully activated and configured.
   ;; Packages can add functions to this hook during their elpaca body
   ;; evaluation (which happens inside backpack-after-init-hook), and
   ;; those functions will run here, after all packages are ready.
   (run-hooks 'backpack-user-after-init-hook)
+  (backpack--profile-mark "user-after-init")
 
   (when (eq (default-value 'gc-cons-threshold) most-positive-fixnum)
     (setq-default gc-cons-threshold (* 16 1024 1024)))
 
+  (backpack--profile-mark "finalize-done")
   (when (backpack-normal-mode-p)
     (message "Backpack initialized in %.2fs" backpack-init-time))
   t)
 
 (defun backpack-load-gear-files ()
   "Load all gears available."
+  (backpack--profile-mark "gear-files-start")
   (setq backpack--native-module-builders nil)
   (load (expand-file-name "gears/config/default" backpack-core-dir))
   (load (expand-file-name "gears/ui/theme" backpack-core-dir))
