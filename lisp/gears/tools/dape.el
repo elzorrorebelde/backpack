@@ -5,11 +5,18 @@
   :when (gearp! :tools dape)
   :ensure (dape :ref "b04e927abac6fcbef480c8a39881d69baa1bec98")
   :bind (("C-c d d" . dape))
+  ;; `:after' keeps this whole body off the startup path: enabling
+  ;; `dape-breakpoint-global-mode' and restoring breakpoints at activation
+  ;; forced dape to load, and dape drags in `tramp', `gdb-mi', `comint'
+  ;; and `hexl' with it (~240 ms of every start).  `:elpaca' expands
+  ;; before `:after', so the package is still queued for installation.
+  :after dape
   :custom
   (dape-buffer-window-arrangement . 'right)
   (dape-info-hide-mode-line . nil)
   :hook
   (kill-emacs-hook . dape-breakpoint-save)
+  (backpack-user-after-init-hook . dape-breakpoint-load)
   (dape-start-hook . (lambda () (save-some-buffers t t))) ;; Save buffers before starting a debug session (useful for interpreted langs)
   (dape-compile-hook . #'kill-buffer)
   :config
@@ -26,10 +33,4 @@
   ;; avoid performance hits on macOS
   (when backpack--system-macos-p
     (setq read-process-output-max (* 64 1024)))
-  ;; Breakpoint persistence is set up when dape itself is first loaded.
-  ;; Doing it here (`dape-breakpoint-load', `dape-breakpoint-global-mode')
-  ;; forced the whole DAP client into startup, and dape drags in `tramp',
-  ;; `gdb-mi', `comint' and `hexl' with it: ~240 ms of every start.
-  (with-eval-after-load 'dape
-    (dape-breakpoint-global-mode 1)
-    (dape-breakpoint-load)))
+  :global-minor-mode dape-breakpoint-global-mode)

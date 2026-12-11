@@ -392,13 +392,34 @@ is the user's own `~/.backpack.d/*.el`).
 Rules that follow from the profile:
 
 - **`:global-minor-mode` loads the package at activation.** It evaluates
-  `(mode 1)`, which resolves the autoload and loads the library. Prefer a
-  mode hook (`:hook (org-mode-hook . my-enable-h)`) or
-  `(with-eval-after-load 'pkg ...)` when the mode only matters once the
-  package is in use. This one keyword accounted for most of the historical
-  startup cost: `global-org-modern-mode` pulled all of Org (~240 ms),
-  `magit-difftastic-mode` pulled Magit (~460 ms), `dape-breakpoint-*`
-  pulled dape plus `tramp`, `gdb-mi`, `comint` and `hexl` (~240 ms).
+  `(mode 1)`, which resolves the autoload and loads the library. The fix is
+  leaf's own **`:after FEAT`**, not a hand-rolled `with-eval-after-load`:
+
+  ```elisp
+  (leaf magit-difftastic
+    :ensure (magit-difftastic ...)
+    :after magit                     ; keeps :elpaca eager, defers the rest
+    :global-minor-mode magit-difftastic-mode)
+  ```
+
+  `:after` wraps the leaf body in `eval-after-load`, and `:elpaca` is
+  expanded *before* `:after` (keyword order: `:elpaca` … `:after` …
+  `:global-minor-mode`), so the package is still queued and installed while
+  the mode switch waits. This one keyword accounted for most of the
+  historical startup cost: `global-org-modern-mode` pulled all of Org
+  (~240 ms), `magit-difftastic-mode` pulled Magit (~460 ms),
+  `dape-breakpoint-*` pulled dape plus `tramp`, `gdb-mi`, `comint` and
+  `hexl` (~240 ms).
+- **Use `:defer-config` instead of `with-eval-after-load` on the leaf's own
+  package.** `:defer-config (require 'citar-latex nil t)` expands to
+  `(eval-after-load 'citar '(progn (require 'citar-latex nil t)))`. That is
+  how `citar-latex` (AUCTeX `tex` + `dbus`, ~380 ms) stays out of startup.
+- **leaf has no `:defer`, `:demand` or `:idle` keyword** (check the real
+  list with `(leaf-plist-keys leaf-keywords)`; leaf-keywords.el adds
+  `:elpaca`/`:straight`, Backpack adds `:doctor`/`:fonts`). For work that
+  must happen after startup but is not tied to a feature loading, use an
+  idle timer in the leaf body — `(run-with-idle-timer 0.5 nil #'fn)` — as
+  `anvil` and `org-remark` do.
 - **Avoid `:require t` and `:require <pkg>` in gear leaf blocks.** They are
   aliases for "load this at activation". `terraform-ts-mode` requires
   `eglot` at load time, and on a graphical frame that costs ~2 s of

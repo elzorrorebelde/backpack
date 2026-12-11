@@ -8,16 +8,6 @@
   "Use a compact line spacing in Org buffers."
   (setq line-spacing 0.2))
 
-(defun backpack--org-modern-enable-h ()
-  "Turn on `global-org-modern-mode' from the first Org buffer.
-
-Enabling it through `:global-minor-mode' at activation loaded
-org-modern, which requires `org', and pulled ~240 ms of Org into every
-startup.  Enabling it from `org-mode-hook' keeps it global while
-leaving Org out of the startup path."
-  (unless (bound-and-true-p global-org-modern-mode)
-    (global-org-modern-mode 1)))
-
 (leaf org
   :doc "your life in plain text -- notes, todos, spreadsheets, and accidentally a whole operating system"
   :when (gearp! :editing org)
@@ -67,34 +57,36 @@ leaving Org out of the startup path."
   (org-src-fontify-natively             .       t)
   (org-src-tab-acts-natively            .       t)
   (org-tags-column                      .       0)
+  ;; `:after org' keeps this entire body off the startup path:
+  ;; `global-org-modern-mode' loads org-modern at activation, and
+  ;; org-modern requires `org' (~240 ms).  The faces and variables below
+  ;; are Org's own, so they need Org loaded too.  `:elpaca' expands
+  ;; before `:after', so the package is still queued.
+  :after org
+  :global-minor-mode global-org-modern-mode
   :hook
   (org-mode-hook . backpack--org-line-spacing-h)
-  (org-mode-hook . backpack--org-modern-enable-h)
   :config
-  ;; The faces and variables below belong to Org itself, so they are
-  ;; applied when Org loads (this body used to run at activation only
-  ;; because `:global-minor-mode' had already loaded Org).
-  (with-eval-after-load 'org
-    ;; Resize Org headings
-    (dolist (face '((org-level-1 . 1.25)
-                    (org-level-2 . 1.2)
-                    (org-level-3 . 1.2)
-                    (org-level-4 . 1.2)
-                    (org-level-5 . 1.2)
-                    (org-level-6 . 1.2)
-                    (org-level-7 . 1.2)
-                    (org-level-8 . 1.2)))
-      (set-face-attribute (car face) nil :weight 'bold :height (cdr face)))
-    ;; increase the size of LaTeX-previews
-    (plist-put org-format-latex-options :scale 2)
-    ;; Make the document title a bit bigger
-    (set-face-attribute 'org-document-title nil   :weight 'bold :height 1.6)
-    (set-face-attribute 'org-block nil            :foreground 'unspecified :inherit 'fixed-pitch :height 0.85)
-    (set-face-attribute 'org-code nil             :inherit '(shadow fixed-pitch) :height 0.85)
-    (set-face-attribute 'org-verbatim nil         :inherit '(shadow fixed-pitch) :height 0.85)
-    (set-face-attribute 'org-special-keyword nil  :inherit '(font-lock-comment-face fixed-pitch))
-    (set-face-attribute 'org-meta-line nil        :inherit '(font-lock-comment-face fixed-pitch))
-    (set-face-attribute 'org-checkbox nil         :inherit 'fixed-pitch)))
+  ;; Resize Org headings
+  (dolist (face '((org-level-1 . 1.25)
+                  (org-level-2 . 1.2)
+                  (org-level-3 . 1.2)
+                  (org-level-4 . 1.2)
+                  (org-level-5 . 1.2)
+                  (org-level-6 . 1.2)
+                  (org-level-7 . 1.2)
+                  (org-level-8 . 1.2)))
+    (set-face-attribute (car face) nil :weight 'bold :height (cdr face)))
+  ;; increase the size of LaTeX-previews
+  (plist-put org-format-latex-options :scale 2)
+  ;; Make the document title a bit bigger
+  (set-face-attribute 'org-document-title nil   :weight 'bold :height 1.6)
+  (set-face-attribute 'org-block nil            :foreground 'unspecified :inherit 'fixed-pitch :height 0.85)
+  (set-face-attribute 'org-code nil             :inherit '(shadow fixed-pitch) :height 0.85)
+  (set-face-attribute 'org-verbatim nil         :inherit '(shadow fixed-pitch) :height 0.85)
+  (set-face-attribute 'org-special-keyword nil  :inherit '(font-lock-comment-face fixed-pitch))
+  (set-face-attribute 'org-meta-line nil        :inherit '(font-lock-comment-face fixed-pitch))
+  (set-face-attribute 'org-checkbox nil         :inherit 'fixed-pitch))
 
 (leaf org-roam
   :doc "a plain-text knowledge management system. It brings some of Roam's more powerful features into the Org-mode ecosystem"

@@ -32,8 +32,8 @@
   :ensure (citar :host github :repo "emacs-citar/citar" :ref "5efc5ac78f235cdaafe361758d03c7a51a015dd1")
   :doctor
   ("biber" . ("bibliography processor for biblatex" optional))
-  :config
-  ;; `citar-latex' is loaded when citar itself is, not at startup: it
-  ;; pulls in AUCTeX (`tex') and `dbus', which cost ~380 ms of every
-  ;; startup for a feature only LaTeX citation buffers use.
-  (with-eval-after-load 'citar (require 'citar-latex nil t)))
+  ;; `:defer-config' expands to `(eval-after-load 'citar ...)': loading
+  ;; `citar-latex' at activation pulled in AUCTeX (`tex') and `dbus',
+  ;; ~380 ms of every startup for a feature only LaTeX citation buffers
+  ;; use.
+  :defer-config (require 'citar-latex nil t))
