@@ -1,5 +1,22 @@
 ;; -*- lexical-binding: t; -*-
 
+(defun backpack--anvil-start-on-idle ()
+  "Install (if needed), enable and start the anvil MCP server.
+Installation, module loading and server start-up cost ~0.5 s; running
+them here, from an idle timer, keeps that off the startup critical path
+while still bringing the server up as soon as Emacs is idle."
+  (unless (file-exists-p (expand-file-name "anvil-stdio.sh"
+                                           anvil-server-install-directory))
+    (anvil-server-install))
+  (anvil-enable)
+  (anvil-server-start))
+
+(defun backpack--anvil-schedule-start-h ()
+  "Schedule the anvil start-up once startup has finished.
+Runs on `backpack-user-after-init-hook' so packages are already active
+when the timer fires."
+  (run-with-idle-timer 0.5 nil #'backpack--anvil-start-on-idle))
+
 (leaf anvil
   :doc "Emacs MCP server — Forge Emacs into an AI’s Weapon"
   :url "https://github.com/zawatton/anvil.el"
@@ -7,11 +24,7 @@
   :ensure (anvil :host github :repo "zawatton/anvil.el"
                  :ref "4306ea1058c6b7b659f2ac1f27426bfc1178eb5f"
                  :files ("anvil*.el" "anvil-stdio.sh"))
-  :hook (backpack-user-after-init-hook . (lambda ()
-                                           (unless (file-exists-p (expand-file-name "anvil-stdio.sh" anvil-server-install-directory))
-                                             (anvil-server-install))
-                                           (anvil-enable)
-                                           (anvil-server-start)))
+  :hook (backpack-user-after-init-hook . backpack--anvil-schedule-start-h)
   :setq
   (anvil-modules . '(worker eval org file host git proc fs emacs text clipboard data net))
   :custom

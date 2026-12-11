@@ -10,7 +10,6 @@
   (dape-info-hide-mode-line . nil)
   :hook
   (kill-emacs-hook . dape-breakpoint-save)
-  (backpack-user-after-init-hook . dape-breakpoint-load)
   (dape-start-hook . (lambda () (save-some-buffers t t))) ;; Save buffers before starting a debug session (useful for interpreted langs)
   (dape-compile-hook . #'kill-buffer)
   :config
@@ -27,4 +26,10 @@
   ;; avoid performance hits on macOS
   (when backpack--system-macos-p
     (setq read-process-output-max (* 64 1024)))
-  :global-minor-mode dape-breakpoint-global-mode)
+  ;; Breakpoint persistence is set up when dape itself is first loaded.
+  ;; Doing it here (`dape-breakpoint-load', `dape-breakpoint-global-mode')
+  ;; forced the whole DAP client into startup, and dape drags in `tramp',
+  ;; `gdb-mi', `comint' and `hexl' with it: ~240 ms of every start.
+  (with-eval-after-load 'dape
+    (dape-breakpoint-global-mode 1)
+    (dape-breakpoint-load)))

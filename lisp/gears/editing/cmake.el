@@ -8,7 +8,12 @@
 (leaf cmake-mode
   :doc "the build system you need a build system to understand"
   :when (gearp! :editing cmake)
-  :ensure (cmake-mode :ref "c162d6852d09a82cf87ff0cda6a23abc775dfdb6")
+  ;; `:main' matters for startup speed: the upstream repo is the CMake
+  ;; source tree, so without it elpaca cannot find the main file at the
+  ;; root and falls back to a recursive scan of the whole checkout
+  ;; (Tests/, RunCMake/, ...), costing ~690 ms on every startup.
+  :ensure (cmake-mode :ref "c162d6852d09a82cf87ff0cda6a23abc775dfdb6"
+                      :main "Auxiliary/cmake-mode.el")
   :hook
   ((cmake-mode-hook cmake-ts-mode-hook) . electric-pair-local-mode)
   ((cmake-mode-hook cmake-ts-mode-hook) .

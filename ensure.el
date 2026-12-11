@@ -13,6 +13,10 @@
 ;; This variable is checked by backpack.el during initialization
 (setq backpack-mode 'sync)
 
+;; Prefer the newest source over a stale `.elc': a `.elc' left over from an
+;; older checkout must never shadow the current `lisp/*.el'.
+(setq load-prefer-newer t)
+
 ;; Set up load paths for base-packages before loading backpack.el
 ;; This is needed because backpack.el requires leaf at load time
 (add-to-list 'load-path (expand-file-name "base-packages/leaf.el" user-emacs-directory))

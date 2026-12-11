@@ -26,6 +26,20 @@ package as failed instead of silently shipping a build without the binary."
                (string-trim (concat (or stdout "") "\n" (or stderr "")))))))
   (elpaca-continue e))
 
+(defun backpack--pdf-view-dispatch ()
+  "Open the current PDF buffer with pdf-tools, loading it on demand.
+
+Requiring `pdf-view' costs several seconds on a graphical frame (the
+bulk of it font/face setup through `internal-char-font'), so it must
+not happen at package-activation time.  This dispatcher is what
+`auto-mode-alist' points at first; the first call performs the same
+setup the gear used to do eagerly, and
+`pdf-tools-install-noverify' then re-points `auto-mode-alist' straight
+at `pdf-view-mode' for every later PDF."
+  (require 'pdf-tools)
+  (pdf-tools-install-noverify)
+  (pdf-view-mode))
+
 (leaf pdf-tools
   :doc "PDF viewer with annotations, search, and outline navigation (requires poppler)"
   :when (gearp! :tools pdf)
@@ -65,12 +79,16 @@ package as failed instead of silently shipping a build without the binary."
     ;; Register PDF files and enable the bundled minor modes.
     ;; We only install if the epdfinfo binary from `backpack ensure'
     ;; is present; otherwise we warn the user.
-    ;; `pdf-tools-install-noverify' is NOT autoloaded (unlike
-    ;; `pdf-tools-install'), so require the package first.
+    ;;
+    ;; Deliberately lazy: `pdf-view' is required on the first PDF visit
+    ;; (through `backpack--pdf-view-dispatch'), not here.  Loading it at
+    ;; activation used to dominate the startup profile (~6 s of a 10.8 s
+    ;; graphical start).  Every later PDF visits `pdf-view-mode' directly
+    ;; because `pdf-tools-install-noverify' prepends its own entry to
+    ;; `auto-mode-alist'.
     (if (file-executable-p pdf-info-epdfinfo-program)
-        (progn
-          (require 'pdf-tools)
-          (pdf-tools-install-noverify))
+        (add-to-list 'auto-mode-alist
+                     '("\\.pdf\\'" . backpack--pdf-view-dispatch))
       (display-warning
        'backpack
        (format "epdfinfo not found at %s; run `backpack ensure' first"

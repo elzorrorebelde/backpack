@@ -30,6 +30,10 @@
   :doc "citation management with vertico/consult integration"
   :when (gearp! :editing latex refs)
   :ensure (citar :host github :repo "emacs-citar/citar" :ref "5efc5ac78f235cdaafe361758d03c7a51a015dd1")
-  :require citar-latex
   :doctor
-  ("biber" . ("bibliography processor for biblatex" optional)))
+  ("biber" . ("bibliography processor for biblatex" optional))
+  :config
+  ;; `citar-latex' is loaded when citar itself is, not at startup: it
+  ;; pulls in AUCTeX (`tex') and `dbus', which cost ~380 ms of every
+  ;; startup for a feature only LaTeX citation buffers use.
+  (with-eval-after-load 'citar (require 'citar-latex nil t)))

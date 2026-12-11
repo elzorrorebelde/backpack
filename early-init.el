@@ -5,7 +5,7 @@
       (setq gc-cons-threshold (* 128 1024 1024)
             gc-cons-percentage 1.0)
     (setq gc-cons-threshold most-positive-fixnum))
-  (setq load-prefer-newer noninteractive)
+  (setq load-prefer-newer t)
   (let ((load-suffixes '(".elc" ".el"))
         (backpack (expand-file-name "lisp/backpack" user-emacs-directory)))
     ;; Development-only startup profiler.  It must load before backpack.el so

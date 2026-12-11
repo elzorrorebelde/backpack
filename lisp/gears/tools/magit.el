@@ -31,7 +31,11 @@
   :doc "difftastic integration for Magit"
   :ensure (magit-difftastic :host github :repo "rschmukler/magit-difftastic" :ref "0e9fd361b77bcd40ac76ab18b7afd5c3a9331194")
   :doctor (executable-find "difft")
-  :global-minor-mode magit-difftastic-mode)
+  :config
+  ;; Enable only once Magit itself has loaded.  The mode requires magit
+  ;; (magit-difftastic.el:151), so turning it on at activation pulled the
+  ;; whole Magit stack into startup: ~460 ms.
+  (with-eval-after-load 'magit (magit-difftastic-mode 1)))
 
 (leaf diff-review
   :unless (gearp! :tools magit -review)

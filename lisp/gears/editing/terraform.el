@@ -31,12 +31,16 @@
   (add-to-list 'eglot-server-programs '(terraform-mode . ("terraform-ls" "serve")))
   (add-to-list 'eglot-server-programs '(terraform-ts-mode . ("terraform-ls" "serve"))))
 
+;; No `:require t' on purpose: terraform-ts-mode.el requires `eglot' at load
+;; time, and on a graphical frame that is where Emacs pays its one-time
+;; fontset cost (~2 s of `internal-char-font').  The elpaca autoload is
+;; enough for `major-mode-remap-alist' to reach the mode when a .tf buffer
+;; is actually opened.
 (leaf terraform-ts-mode
   :doc "tree-sitter support for Terraform"
   :ensure (terraform-ts-mode :host github :repo "kgrotel/terraform-ts-mode" :ref "985ed2a65dfdddcd50c5efd52975caff10ffb9d2")
   :when (and (gearp! :editing terraform)
-             (not (gearp! :editing terraform -treesit)))
-  :require t)
+             (not (gearp! :editing terraform -treesit))))
 
 (leaf terraform-doc
   :doc "Look up Terraform documentation from Emacs"

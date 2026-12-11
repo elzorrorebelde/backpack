@@ -1,5 +1,14 @@
 ;; -*- lexical-binding: t; -*-
 
+(defun backpack--org-remark-start-on-idle ()
+  "Load org-remark, define its pens and enable global tracking.
+Run from an idle timer so Org is not loaded during startup."
+  (require 'org-remark)
+  ;; Pens: always enabled when the gear is on.
+  (org-remark-create "yellow"   '(:underline "gold" :background "lemon chiffon"))
+  (org-remark-create "red-line" '(:underline (:color "red" :style wave)))
+  (org-remark-global-tracking-mode 1))
+
 (leaf org-remark
   :doc "highlight and annotate any text file (org-mode powered)"
   :url "https://github.com/nobiot/org-remark"
@@ -30,18 +39,28 @@ behaviour (open + narrow + focus) still works."
    ("r" . org-remark-remove))
   :advice
   (:around org-remark-open backpack-org-remark-open-toggles-window)
-  :global-minor-mode org-remark-global-tracking-mode
   :config
-  ;; Pens: always enabled when the gear is on.
-  (org-remark-create "yellow"   '(:underline "gold" :background "lemon chiffon"))
-  (org-remark-create "red-line" '(:underline (:color "red" :style wave)))
+  ;; Everything that needs org-remark (and therefore all of Org) is started
+  ;; from an idle timer.  Enabling `org-remark-global-tracking-mode' and
+  ;; defining the pens here at activation pulled `org' (~240 ms) into the
+  ;; startup critical path.
+  (run-with-idle-timer 0.5 nil #'backpack--org-remark-start-on-idle)
   ;; Integrations: opt-in sub-flags on the :tools org-remark gear.
+  ;; Each backend is required from inside its own mode hook: requiring
+  ;; them here pulled `org', `eww', `gnus' and `info' into package
+  ;; activation (several hundred milliseconds of a graphical startup).
   (when (gearp! :tools org-remark info)
-    (require 'org-remark-info)
-    (add-hook 'Info-mode-hook #'org-remark-info-mode))
+    (add-hook 'Info-mode-hook
+              (lambda ()
+                (require 'org-remark-info)
+                (org-remark-info-mode))))
   (when (gearp! :tools org-remark eww)
-    (require 'org-remark-eww)
-    (add-hook 'eww-mode-hook #'org-remark-eww-mode))
+    (add-hook 'eww-mode-hook
+              (lambda ()
+                (require 'org-remark-eww)
+                (org-remark-eww-mode))))
   (when (gearp! :tools org-remark nov)
-    (require 'org-remark-nov)
-    (add-hook 'nov-mode-hook #'org-remark-nov-mode)))
+    (add-hook 'nov-mode-hook
+              (lambda ()
+                (require 'org-remark-nov)
+                (org-remark-nov-mode)))))

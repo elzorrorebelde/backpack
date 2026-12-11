@@ -375,6 +375,54 @@ There are four patterns for controlling when a gear or sub-feature loads:
   (display-line-numbers-mode +1))
 ```
 
+### Startup Cost Rules
+
+Startup is measured; do not add eager work on a hunch:
+
+```sh
+bin/backpack profile --json         # graphical (the expensive case)
+bin/backpack profile --json --tty   # terminal
+```
+
+Measured cost model (Emacs 31.1, 76 gears, graphical frame): core modules
+~30 ms, gear files ~250 ms, Emacs' own frame/init ~280 ms, package
+activation ~550 ms, `backpack-user-after-init-hook` ~250 ms (of which part
+is the user's own `~/.backpack.d/*.el`).
+
+Rules that follow from the profile:
+
+- **`:global-minor-mode` loads the package at activation.** It evaluates
+  `(mode 1)`, which resolves the autoload and loads the library. Prefer a
+  mode hook (`:hook (org-mode-hook . my-enable-h)`) or
+  `(with-eval-after-load 'pkg ...)` when the mode only matters once the
+  package is in use. This one keyword accounted for most of the historical
+  startup cost: `global-org-modern-mode` pulled all of Org (~240 ms),
+  `magit-difftastic-mode` pulled Magit (~460 ms), `dape-breakpoint-*`
+  pulled dape plus `tramp`, `gdb-mi`, `comint` and `hexl` (~240 ms).
+- **Avoid `:require t` and `:require <pkg>` in gear leaf blocks.** They are
+  aliases for "load this at activation". `terraform-ts-mode` requires
+  `eglot` at load time, and on a graphical frame that costs ~2 s of
+  `internal-char-font`.
+- **`(require 'heavy-pkg)` in a leaf `:config` body is eager too.** Use
+  `with-eval-after-load` or the library's own mode hook instead.
+- **Heavy helpers belong on an idle timer**, not on
+  `backpack-user-after-init-hook`: the anvil server, org-remark's global
+  tracking and the annotation pens all use
+  `(run-with-idle-timer 0.5 nil #'fn)`. Functionality is unchanged, but the
+  work lands after the first buffer instead of before it.
+- **Recipes need `:main` when the upstream repo is not a plain elisp
+  package.** `cmake-mode` points at the CMake source tree; without
+  `:main "Auxiliary/cmake-mode.el"` elpaca recursively scans the whole
+  checkout (Tests/, RunCMake/) on every start: ~690 ms.
+- **Do not byte-compile the gear files.** Verified 2026-12: a compiled gear
+  does not queue/activate its packages (with compiled gears nothing was
+  activated at all), because `leaf`'s `:ensure' has to expand through
+  elpaca at load time. Byte-compiling only `lisp/*.el` is safe but is worth
+  ~40 ms and surfaces pre-existing compiler warnings under
+  `--debug-init`, so it is not done.
+- `load-prefer-newer` is `t` in `early-init.el` (and in `ensure.el`), so a
+  stale `.elc` can never shadow a newer source file.
+
 ### Custom leaf Keywords
 
 Backpack extends leaf.el with two custom keywords:
