@@ -274,6 +274,19 @@ Emacs can inline `compat--*` helpers that the newer Emacs never defines (see
 the `compat` gear, which is declared unconditionally for this reason).  Normal
 startup only warns when the recorded version differs; it never rebuilds.
 
+Elpaca itself is vendored in `base-packages/elpaca` but *runs* from a cached
+copy under `.cache/nonessentials/elpaca/sources/elpaca`, so updating the
+submodule alone changes nothing.  Sync mode therefore fingerprints the vendored
+`.el` files (name, size and modification time) and records them in
+`.cache/state/elpaca-vendored.eld` (`backpack--elpaca-vendored-fingerprint` /
+`backpack--elpaca-source-stamp-write`).  When the fingerprint stops matching —
+or when the stamp is missing, so the first `backpack ensure` after this feature
+was added refreshes once — `backpack--refresh-elpaca-from-base-packages` deletes
+the cached source and build directories (so files removed upstream cannot
+linger), copies `base-packages/elpaca` again, and byte-compiles it
+(`backpack--build-elpaca`).  Normal startup never refreshes; it only warns when
+the cached copy is behind the vendored sources.
+
 ### Garbage collection (`backpack gc`)
 
 ```

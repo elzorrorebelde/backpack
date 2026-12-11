@@ -197,6 +197,13 @@ Byte and native compilation artifacts are tied to the building Emacs,
 so `backpack ensure' forces a rebuild when the recorded version differs
 from the variable `emacs-version'.")
 
+(defvar backpack--elpaca-source-stamp-file
+  (expand-file-name "elpaca-vendored.eld" backpack-state-dir)
+  "File recording the vendored Elpaca sources copied into the cache.
+The cached copy under `.cache/nonessentials/elpaca/sources/elpaca' is a
+snapshot of `base-packages/elpaca', so a submodule update only takes
+effect once the stamp stops matching and `backpack ensure' refreshes it.")
+
 ;; These modules depend on directory variables defined above
 (require 'backpack-defaults)
 

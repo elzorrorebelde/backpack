@@ -472,5 +472,123 @@ Each spec has the form (ID RECIPE STATUS)."
      (should (equal '((test-package :old-ref "pin-a" :ref "pin-b"))
                     (backpack--package-ref-read-state))))))
 
+;;; Elpaca vendored source refresh
+
+(defun backpack-sync-test--write-vendored-elpaca (directory &rest files)
+  "Write minimal Elpaca source FILES into DIRECTORY."
+  (dolist (file (or files '("elpaca.el" "elpaca-git.el")))
+    (with-temp-file (expand-file-name file directory)
+      (insert (format ";;; %s --- fixture -*- lexical-binding: t -*-\n" file))
+      (insert "(provide '" (file-name-sans-extension file) ")\n"))))
+
+(defun backpack-sync-test--with-elpaca-fixture (function)
+  "Call FUNCTION with a temporary vendored Elpaca copy and cache paths.
+FUNCTION receives a plist with :vendored, :repo-dir, :build-dir, :stamp
+and :build-count, a function returning how many times the Elpaca build
+ran.  The cache paths are redirected so no real cache is touched."
+  (let* ((root (make-temp-file "backpack-sync-elpaca-" t))
+         (vendored (expand-file-name "vendored" root))
+         (repo-dir (expand-file-name "sources/elpaca" root))
+         (build-dir (expand-file-name "builds/elpaca" root))
+         (stamp (expand-file-name "elpaca-vendored.eld" root))
+         (builds 0))
+    (unwind-protect
+        (progn
+          (make-directory vendored t)
+          (backpack-sync-test--write-vendored-elpaca vendored)
+          (let ((backpack--elpaca-source-dir vendored)
+                (backpack--elpaca-source-stamp-file stamp)
+                (elpaca-sources-directory (expand-file-name "sources" root)))
+            (cl-letf (((symbol-function 'backpack--elpaca-repo-dir)
+                       (lambda () repo-dir))
+                      ((symbol-function 'backpack--elpaca-build-dir)
+                       (lambda () build-dir))
+                      ((symbol-function 'backpack--build-elpaca)
+                       (lambda ()
+                         (cl-incf builds)
+                         (make-directory build-dir t)
+                         (with-temp-file
+                             (expand-file-name "elpaca-autoloads.el" build-dir)
+                           (insert ";;; elpaca-autoloads.el --- fixture\n")))))
+              (funcall function
+                       (list :vendored vendored
+                             :repo-dir repo-dir
+                             :build-dir build-dir
+                             :stamp stamp
+                             :build-count (lambda () builds))))))
+      (delete-directory root t))))
+
+(ert-deftest backpack-sync-elpaca-fingerprint-tracks-vendored-files ()
+  "Fingerprint the vendored sources by file name, size and modification time."
+  (backpack-sync-test--with-elpaca-fixture
+   (lambda (context)
+     (let* ((vendored (plist-get context :vendored))
+            (fingerprint (backpack--elpaca-vendored-fingerprint vendored)))
+       (should (equal '("elpaca-git.el" "elpaca.el")
+                      (mapcar #'car fingerprint)))
+       (should (equal fingerprint (backpack--elpaca-vendored-fingerprint vendored)))
+       (backpack-sync-test--write-vendored-elpaca vendored "elpaca-ui.el")
+       (should-not (equal fingerprint (backpack--elpaca-vendored-fingerprint vendored)))
+       (should-not (backpack--elpaca-vendored-fingerprint
+                    (expand-file-name "missing" vendored)))))))
+
+(ert-deftest backpack-sync-elpaca-source-stale-until-stamped ()
+  "Treat a missing stamp as stale and track later changes to the sources."
+  (backpack-sync-test--with-elpaca-fixture
+   (lambda (context)
+     (let ((vendored (plist-get context :vendored)))
+       (should (backpack--elpaca-source-stale-p))
+       (should-not (backpack--elpaca-source-stamp-read))
+       (backpack--elpaca-source-stamp-write)
+       (should-not (backpack--elpaca-source-stale-p))
+       (should (listp (backpack--elpaca-source-stamp-read)))
+       (backpack-sync-test--write-vendored-elpaca vendored "elpaca-ui.el")
+       (should (backpack--elpaca-source-stale-p))
+       (with-temp-file (plist-get context :stamp)
+         (insert "("))
+       (should-not (backpack--elpaca-source-stamp-read))
+       (should (backpack--elpaca-source-stale-p))))))
+
+(ert-deftest backpack-sync-refresh-elpaca-replaces-stale-cache ()
+  "Delete cached files upstream no longer ships, then stamp the new copy."
+  (backpack-sync-test--with-elpaca-fixture
+   (lambda (context)
+     (make-directory (plist-get context :repo-dir) t)
+     (with-temp-file (expand-file-name "elpaca-removed.el"
+                                      (plist-get context :repo-dir))
+       (insert ";;; elpaca-removed.el --- stale fixture\n"))
+     (backpack--refresh-elpaca-from-base-packages)
+     (should (file-exists-p (expand-file-name "elpaca.el"
+                                               (plist-get context :repo-dir))))
+     (should-not (file-exists-p (expand-file-name "elpaca-removed.el"
+                                                  (plist-get context :repo-dir))))
+     (should (= 1 (funcall (plist-get context :build-count))))
+     (should (file-exists-p (plist-get context :stamp)))
+     (should-not (backpack--elpaca-source-stale-p)))))
+
+(ert-deftest backpack-sync-ensure-elpaca-refreshes-only-when-stale ()
+  "Refresh the cached Elpaca only when the vendored sources changed."
+  (backpack-sync-test--with-elpaca-fixture
+   (lambda (context)
+     (let ((load-path load-path))
+       (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+                 ((symbol-function 'backpack-normal-mode-p) (lambda () nil)))
+         ;; First sync installs the vendored copy and builds it once.
+         (backpack--ensure-elpaca)
+         (should (= 1 (funcall (plist-get context :build-count))))
+         (should-not (backpack--elpaca-source-stale-p))
+         ;; A matching stamp means nothing to do on the next run.
+         (backpack--ensure-elpaca)
+         (should (= 1 (funcall (plist-get context :build-count))))
+         ;; A submodule update trips the stamp and triggers one refresh.
+         (backpack-sync-test--write-vendored-elpaca
+          (plist-get context :vendored) "elpaca-ui.el")
+         (backpack--ensure-elpaca)
+         (should (= 2 (funcall (plist-get context :build-count))))
+         (should (file-exists-p (expand-file-name "elpaca-ui.el"
+                                                   (plist-get context :repo-dir))))
+         (backpack--ensure-elpaca)
+         (should (= 2 (funcall (plist-get context :build-count)))))))))
+
 (provide 'backpack-sync-test)
 ;;; backpack-sync.el ends here

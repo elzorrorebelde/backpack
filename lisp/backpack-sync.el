@@ -46,6 +46,9 @@
 (defvar backpack--build-version-file nil
   "`.eld' state file recording the Emacs version that built the packages.")
 
+(defvar backpack--elpaca-source-stamp-file nil
+  "`.eld' state file recording the vendored Elpaca sources in the cache.")
+
 (defvar backpack--native-module-builders nil
   "Alist of (PACKAGE . BUILDER) declarations from `:native-module'.")
 
@@ -196,11 +199,14 @@ entry returned by `elpaca-get' for `elpaca'."
 
 (defun backpack--install-elpaca-from-base-packages ()
   "Copy elpaca from base-packages to elpaca-sources-directory.
-This uses the bundled elpaca instead of cloning from the internet."
+This uses the bundled elpaca instead of cloning from the internet.
+The vendored fingerprint is stamped afterwards so later runs can tell
+whether the cached copy still matches the submodule."
   (let ((repo-dir (backpack--elpaca-repo-dir)))
     (message "Backpack: Installing elpaca from base-packages...")
     (make-directory elpaca-sources-directory t)
     (backpack--copy-directory-recursively backpack--elpaca-source-dir repo-dir)
+    (backpack--elpaca-source-stamp-write (backpack--elpaca-vendored-fingerprint))
     (message "Backpack: Elpaca source copied to %s" repo-dir)))
 
 (defun backpack--build-elpaca ()
@@ -230,25 +236,103 @@ This replicates what the elpaca installer does but without cloning."
               (copy-file file dest t))))))
     (message "Backpack: Elpaca built successfully")))
 
-(defun backpack--ensure-elpaca ()
-  "Ensure elpaca is installed and built from base-packages.
-In sync mode, this will copy and build elpaca if needed.
-In normal mode, this just loads elpaca if it's already built."
+(defun backpack--elpaca-vendored-fingerprint (&optional directory)
+  "Return a fingerprint of the vendored Elpaca sources in DIRECTORY.
+DIRECTORY defaults to `backpack--elpaca-source-dir'.  The fingerprint is a
+sorted list of (FILE SIZE MODIFICATION-TIME) triples, one per `.el' file, so
+comparing it costs a handful of `file-attributes' calls instead of reading
+every source file at startup.  Return nil when DIRECTORY is missing."
+  (let ((directory (or directory backpack--elpaca-source-dir)))
+    (when (file-directory-p directory)
+      (sort (mapcar (lambda (file)
+                      (let ((attributes (file-attributes file)))
+                        (list (file-name-nondirectory file)
+                              (file-attribute-size attributes)
+                              (file-attribute-modification-time attributes))))
+                    (directory-files directory t "\\.el\\'"))
+            (lambda (a b) (string< (car a) (car b)))))))
+
+(defun backpack--elpaca-source-stamp-read ()
+  "Return the fingerprint recorded for the cached Elpaca copy.
+Return nil when the stamp is absent or unreadable."
+  (when (and backpack--elpaca-source-stamp-file
+             (file-exists-p backpack--elpaca-source-stamp-file))
+    (condition-case nil
+        (with-temp-buffer
+          (insert-file-contents backpack--elpaca-source-stamp-file)
+          (let ((state (read (current-buffer))))
+            (when (and (proper-list-p state)
+                       (listp (plist-get state :fingerprint)))
+              (plist-get state :fingerprint))))
+      (error nil))))
+
+(defun backpack--elpaca-source-stamp-write (&optional fingerprint)
+  "Record FINGERPRINT, defaulting to the vendored sources' fingerprint."
+  (unless backpack--elpaca-source-stamp-file
+    (error "Backpack Elpaca source stamp file is not configured"))
+  (let ((fingerprint (or fingerprint
+                          (backpack--elpaca-vendored-fingerprint))))
+    (make-directory (file-name-directory backpack--elpaca-source-stamp-file) t)
+    (with-temp-file backpack--elpaca-source-stamp-file
+      (insert ";; -*- lisp-data -*-\n")
+      (insert ";; Vendored Elpaca sources copied into the cache.\n")
+      (insert ";; Auto-generated -- do not edit.\n")
+      (prin1 (list :fingerprint fingerprint
+                   :recorded-at (format-time-string "%Y-%m-%d %H:%M:%S"))
+             (current-buffer))
+      (insert "\n"))
+    fingerprint))
+
+(defun backpack--elpaca-source-stale-p ()
+  "Return non-nil when the cached Elpaca copy ignores the vendored sources.
+A missing stamp counts as stale so the first `backpack ensure' after this
+feature was added refreshes the copy once, mirroring how
+`backpack--build-version-file' forces a single rebuild when absent."
+  (let ((fingerprint (backpack--elpaca-vendored-fingerprint)))
+    (and fingerprint
+         (not (equal fingerprint (backpack--elpaca-source-stamp-read))))))
+
+(defun backpack--refresh-elpaca-from-base-packages ()
+  "Rebuild the cached Elpaca from the vendored `base-packages/elpaca'.
+The cached source and build directories are deleted first so files that no
+longer exist upstream cannot linger as stale features; the vendored copy is
+then installed (which stamps its fingerprint) and byte-compiled."
   (let ((repo-dir (backpack--elpaca-repo-dir))
         (build-dir (backpack--elpaca-build-dir)))
+    (message "Backpack: Elpaca changed in base-packages, refreshing the cached copy")
+    (when (file-exists-p repo-dir)
+      (delete-directory repo-dir t))
+    (when (file-exists-p build-dir)
+      (delete-directory build-dir t))
+    (backpack--install-elpaca-from-base-packages)
+    (backpack--build-elpaca)))
+
+(defun backpack--ensure-elpaca ()
+  "Ensure elpaca is installed and built from base-packages.
+In sync mode, refresh the cached copy when the vendored submodule changed
+and build it when needed.  In normal mode, just load the existing build and
+warn when it is behind the vendored sources."
+  (let* ((repo-dir (backpack--elpaca-repo-dir))
+         (build-dir (backpack--elpaca-build-dir))
+         (autoloads (expand-file-name "elpaca-autoloads.el" build-dir)))
     (cond
-     ((and (file-exists-p build-dir)
-           (file-exists-p (expand-file-name "elpaca-autoloads.el" build-dir)))
-      (add-to-list 'load-path build-dir)
-      (require 'elpaca-autoloads nil t))
-     ((and (backpack-sync-mode-p)
-           (backpack--elpaca-installed-p))
-      (backpack--build-elpaca)
-      (add-to-list 'load-path build-dir)
-      (require 'elpaca-autoloads nil t))
      ((backpack-sync-mode-p)
-      (backpack--install-elpaca-from-base-packages)
-      (backpack--build-elpaca)
+      (cond
+       ((not (backpack--elpaca-installed-p))
+        (backpack--install-elpaca-from-base-packages)
+        (backpack--build-elpaca))
+       ((backpack--elpaca-source-stale-p)
+        (backpack--refresh-elpaca-from-base-packages))
+       ((not (file-exists-p autoloads))
+        (backpack--build-elpaca)))
+      (add-to-list 'load-path build-dir)
+      (require 'elpaca-autoloads nil t))
+     ((file-exists-p autoloads)
+      (when (backpack--elpaca-source-stale-p)
+        (display-warning
+         'backpack
+         "Elpaca changed in base-packages but the cached copy is older.  Run 'backpack ensure' to refresh it."
+         :warning))
       (add-to-list 'load-path build-dir)
       (require 'elpaca-autoloads nil t))
      ((file-exists-p repo-dir)
