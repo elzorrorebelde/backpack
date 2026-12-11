@@ -487,6 +487,20 @@ Rules that follow from the profile:
   are emitted outside that wrap, which is why `org-remark` can enable its
   tracking mode at activation while its `:config` waits for the library.
   Everything else that must run at activation needs `:leaf-defer nil`.
+- **`:custom' loads the library that defines the option.** leaf expands it
+  to `customize-set-variable', which calls `custom-load-symbol' and loads
+  the defining file to read its custom type.  Setting `send-mail-function'
+  in the `mu4e` gear alone pulled `sendmail` + `rfc2047` + `mm-util` into
+  every startup (~130 ms), for a variable that is only needed when you send
+  mail.  Use `:init` with a plain `(setq ...)` (or `:custom` only for
+  options of packages that are already loaded at that point).
+- **`:init` is the escape hatch from `:leaf-defer`.** `:bind`/`:hook`
+  make leaf wrap the body in `eval-after-load <leaf-name>`, and that
+  includes `:config`.  `:init`, `:preface`, `:custom` and
+  `:global-minor-mode` are emitted outside the wrap.  Note also that leaf's
+  `:setq` takes `(var . value)` pairs and cannot express a list-valued form
+  (`(var . (f x))` reads as three elements); use `:init` with `setq` for
+  those.
 - **Backpack's leaf keywords must survive `leaf-keywords-init`.** That
   function rebuilds `leaf-keywords` from its raw value, so
   `backpack--register-leaf-keywords` is re-run by an `:after` advice; keep

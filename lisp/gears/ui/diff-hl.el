@@ -3,6 +3,10 @@
   :doc "VCS change indicators in the fringe"
   :when (gearp! :ui diff-hl)
   :ensure (diff-hl :ref "6f1df2b83d1140a2938409b35de7f4c9c7b1defd")
+  ;; Enabling the global modes at activation loaded diff-hl and, through vc,
+  ;; `log-edit' + `diff-mode' + `vc-dir' (~45 ms).  The hook below stays
+  ;; immediate; the fringe indicators just appear a moment later.
+  :idle t
   :hook
   (dired-mode-hook . diff-hl-dired-mode)
   :global-minor-mode global-diff-hl-mode diff-hl-flydiff-mode

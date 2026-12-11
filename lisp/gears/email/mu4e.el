@@ -90,11 +90,6 @@
   (mu4e-main-hide-personal-addresses    .       t)
   (mu4e-main-buffer-name                .       "*mu4e-main*")
   (mu4e-use-fancy-chars                 .       t)
-  (sendmail-program                     .       `,(executable-find "msmtp"))
-  (message-sendmail-f-is-evil           .       t)
-  (message-sendmail-extra-arguments     .       '("--read-envelope-from"))
-  (message-send-mail-function           .       #'message-send-mail-with-sendmail)
-  (send-mail-function                   .       #'message-send-mail-with-sendmail)
   (mu4e-context-policy                  .       'pick-first) ;; start with the first (default) context;
   (mu4e-compose-context-policy          .       'ask) ;; ask for context if no context matches;
   (message-kill-buffer-on-exit          .       t)
@@ -134,6 +129,21 @@
                                                   (:flags       . 8)
                                                   (:from        . 31)
                                                   (:subject     . 88)))
+  ;; Plain `setq', deliberately in `:init'.  `:custom' runs
+  ;; `customize-set-variable', which calls `custom-load-symbol' and loads the
+  ;; library defining the option: `send-mail-function' alone pulled sendmail +
+  ;; rfc2047 + mm-util into every startup (~130 ms).  `:config' would not do
+  ;; either -- `:bind'/`:hook' make leaf defer the whole body in
+  ;; `eval-after-load 'mu4e', and these must be set before mu4e loads.
+  ;; None of them has a custom `:set' function, and
+  ;; `message-send-mail-with-sendmail' is autoloaded, so it resolves when a
+  ;; message is actually sent.
+  :init
+  (setq sendmail-program (executable-find "msmtp")
+        message-sendmail-f-is-evil t
+        message-sendmail-extra-arguments '("--read-envelope-from")
+        message-send-mail-function #'message-send-mail-with-sendmail
+        send-mail-function #'message-send-mail-with-sendmail)
   :config
   (setf (alist-get 'trash mu4e-marks)
         '(:char ("d" . "▼")
