@@ -21,6 +21,7 @@
   (add-to-list 'load-path bench-dir))
 
 (require 'backpack-bench-harness)
+
 (require 'backpack-bench-defs)
 
 ;; `user-emacs-directory' has already been rebound by backpack-defaults.el to
@@ -77,6 +78,7 @@ during development."
   (message ""))
 
 (defun backpack-bench--execute ()
+  "Run the benchmark suite and print the results."
   (backpack-bench--maybe-override-iterations)
   (backpack-bench--banner)
   (message "Running benchmarks (A = stock defaults, B = :os windows gear):")

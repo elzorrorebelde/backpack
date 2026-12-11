@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf jinx
   :doc "a fast just-in-time spell-checker"
   :ensure (jinx :ref "f776ca306801f3b4d26a458d5109ea586d52e716")

@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'rust)
   (backpack-treesit-recipe! rust
@@ -7,17 +8,19 @@
     :ext "\\.rs\\'"
     :versions ((:until-abi 14 :revision "3d087c3df25286140393ddecc339208fae107149"))))
 
+(defun backpack--rust-setup-h ()
+  "Disable line truncation and enable line numbers in Rust buffers."
+  (toggle-truncate-lines +1)
+  (unless (gearp! :editing rust -display-line-numbers)
+    (display-line-numbers-mode +1)))
+
 (leaf rust-mode
   :doc "the borrow checker said no, and it was right"
   :ensure (rust-mode :ref "0058837c048cc031ca1a13f598a6a6604777458b")
   :when (gearp! :editing rust)
   :hook
   ((rust-mode-hook rust-ts-mode-hook) . electric-pair-local-mode)
-  ((rust-mode-hook rust-ts-mode-hook) .
-   (lambda ()
-     (toggle-truncate-lines +1)
-     (unless (gearp! :editing rust -display-line-numbers)
-       (display-line-numbers-mode +1))))
+  ((rust-mode-hook rust-ts-mode-hook) . backpack--rust-setup-h)
   :config
   (leaf cargo-mode
     :doc "Cargo process support for Emacs"

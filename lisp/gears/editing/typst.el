@@ -11,17 +11,17 @@
 (leaf typst-ts-mode
   :doc "markup language for people who find LaTeX hard to read"
   :ensure (typst-ts-mode
-	   :host codeberg
-	   :repo "meow_king/typst-ts-mode"
+           :host codeberg
+           :repo "meow_king/typst-ts-mode"
            :ref "00048014025fc51c5c910727623d147b9a899d8c")
   :when (gearp! :editing typst)
   :mode "\\.typ\\'"
   :hook
   (typst-ts-mode-hook . visual-line-mode)
   (typst-ts-mode-hook .
-		      (lambda ()
-			(unless (gearp! :editing typst -display-line-numbers)
-			  (display-line-numbers-mode +1)))))
+                      (lambda ()
+                        (unless (gearp! :editing typst -display-line-numbers)
+                          (display-line-numbers-mode +1)))))
 
 (leaf eglot
   :doc "Language Server Protocol support for Typst via tinymist"

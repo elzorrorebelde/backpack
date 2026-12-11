@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf marginalia
   :doc "adds marginalia to the minibuffer completions"
   :unless (gearp! :completion -marginalia)

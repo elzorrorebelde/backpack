@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf less-css-mode
   :doc "Less CSS editing support"
   :when (gearp! :editing less)
@@ -6,10 +7,10 @@
   :hook
   (less-css-mode-hook . electric-pair-local-mode)
   (less-css-mode-hook .
-		      (lambda ()
-			(toggle-truncate-lines +1)
-			(unless (gearp! :editing less -display-line-numbers)
-			  (display-line-numbers-mode +1)))))
+                      (lambda ()
+                        (toggle-truncate-lines +1)
+                        (unless (gearp! :editing less -display-line-numbers)
+                          (display-line-numbers-mode +1)))))
 
 (leaf eglot
   :doc "Language Server Protocol support for Less"

@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf scss-mode
   :doc "SCSS syntax support for Emacs"
   :when (gearp! :editing scss)
@@ -6,10 +7,10 @@
   :hook
   (scss-mode-hook . electric-pair-local-mode)
   (scss-mode-hook .
-		  (lambda ()
-		    (toggle-truncate-lines +1)
-		    (unless (gearp! :editing scss -display-line-numbers)
-		      (display-line-numbers-mode +1)))))
+                  (lambda ()
+                    (toggle-truncate-lines +1)
+                    (unless (gearp! :editing scss -display-line-numbers)
+                      (display-line-numbers-mode +1)))))
 
 (leaf eglot
   :doc "Language Server Protocol support for SCSS"

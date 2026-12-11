@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'yaml)
   (backpack-treesit-recipe! yaml

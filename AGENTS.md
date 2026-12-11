@@ -560,7 +560,7 @@ The inventory uses a Doom Emacs-inspired visual style:
   aligned to the right.
 - **Icons** from `nerd-icons` (package icon for pouches, gear icon for gears)
   with graceful fallback to plain text when `nerd-icons` is not installed.
-- **Custom faces** (`backpack-inventory-pouch-face`, `backpack-inventory-gear-face`,
+- **Custom faces** (`backpack-inventory-pouch`, `backpack-inventory-gear`,
   etc.) that inherit from standard `font-lock-*` faces so themes control colours.
 - **Cursor/mouse highlight** using `cursor-face` and `mouse-face` properties
   with `:inverse-video t` -- when point or mouse hovers over an interactive

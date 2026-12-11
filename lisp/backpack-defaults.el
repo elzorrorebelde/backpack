@@ -63,24 +63,19 @@
 ;;; Native compilation support
 (when (boundp 'native-comp-eln-load-path)
   (add-to-list 'native-comp-eln-load-path (expand-file-name "eln/" backpack-cache-dir))
-
   (setq native-comp-async-report-warnings-errors init-file-debug
         native-comp-warning-on-missing-source init-file-debug)
-
   (unless (boundp 'native-comp-deferred-compilation-deny-list)
     (defvaralias 'native-comp-deferred-compilation-deny-list 'native-comp-jit-compilation-deny-list))
-
   (define-advice comp-effective-async-max-jobs (:before (&rest _) set-default-cpus)
     (and (null comp-num-cpus)
          (zerop native-comp-async-jobs-number)
          (setq comp-num-cpus
                (max 1 (/ (num-processors) (if noninteractive 1 4))))))
-
   (define-advice comp-run-async-workers (:around (fn &rest args) dont-litter-tmpdir)
     (let ((temporary-file-directory (expand-file-name "comp/" backpack-cache-dir)))
       (make-directory temporary-file-directory t)
       (apply fn args)))
-
   (with-eval-after-load 'comp
     (require 'comp-run nil t)
     (mapc (apply-partially #'add-to-list 'native-comp-deferred-compilation-deny-list)

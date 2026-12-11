@@ -20,10 +20,11 @@
 ;;
 ;; Public commands:
 ;;
-;;   M-x eglot-yaml-show-all-schemas
-;;   M-x eglot-yaml-show-schemas-for-buffer
+;;   M-x backpack-yaml-ls-show-all-schemas
+;;   M-x backpack-yaml-ls-show-schemas-for-buffer
 
 (require 'eglot)
+
 (require 'cl-lib)
 
 (defvar backpack-yaml-ls--ready-servers (make-hash-table :test 'eq :weakness 'key)
@@ -60,7 +61,8 @@ handshake completes -- the correct moment for post-connect notifications."
   (server (_method (eql yaml/schema/store/initialized)) &rest _params)
   "Handle yaml-language-server schema store initialized notification.
 The server sends this once it has finished loading schemas from the
-schema store.  We acknowledge it and tell the user."
+schema store.  SERVER is the connection that sent it; we acknowledge
+it and tell the user."
   (when (backpack-yaml-ls--server-p server)
     (puthash server t backpack-yaml-ls--ready-servers)
     (message "[eglot] yaml: schema store initialized")))
@@ -115,7 +117,7 @@ Returns a vector of plists; each plist has keys :uri, :name,
   "Populate and display a read-only buffer BUF-NAME with SCHEMAS.
 USED-LABEL is the header line.  ALL-P non-nil means include the
 :usedForCurrentFile and :fromStore columns."
-  (let ((source-buf (current-buffer)))
+  (let ((_source-buf (current-buffer)))
     (with-current-buffer (get-buffer-create buf-name)
       (let ((inhibit-read-only t))
         (erase-buffer)
@@ -152,7 +154,7 @@ USED-LABEL is the header line.  ALL-P non-nil means include the
 ;;; Public commands
 ;;; ---------------------------------------------------------------------------
 
-(defun eglot-yaml-show-all-schemas ()
+(defun backpack-yaml-ls-show-all-schemas ()
   "Display all schemas known to yaml-language-server for the current buffer.
 Shows each schema's name, URI, description, whether it is currently
 applied to this file, and whether it originates from the schema store.
@@ -166,7 +168,7 @@ Requires an active eglot connection to yaml-language-server."
              (file-name-nondirectory (or (buffer-file-name) (buffer-name))))
      t)))
 
-(defun eglot-yaml-show-schemas-for-buffer ()
+(defun backpack-yaml-ls-show-schemas-for-buffer ()
   "Display schemas applied to the current YAML buffer by yaml-language-server.
 Requires an active eglot connection to yaml-language-server."
   (interactive)

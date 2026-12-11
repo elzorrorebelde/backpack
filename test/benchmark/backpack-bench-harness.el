@@ -35,17 +35,17 @@
   "Register a benchmark called NAME with SPEC plist.
 
 Supported keys:
-  :doc          documentation string
-  :iterations   integer (overrides `backpack-bench-default-iterations')
-  :warmup       integer (overrides `backpack-bench-default-warmup')
-  :available-p  thunk -- return non-nil if the benchmark can run here
-  :setup        thunk run once before each variant (may create fixtures)
-  :run-a        thunk measuring the stock-defaults variant
-  :run-b        thunk measuring the Windows-optimized variant
+:doc          documentation string
+:iterations   integer (overrides `backpack-bench-default-iterations')
+:warmup       integer (overrides `backpack-bench-default-warmup')
+:available-p  thunk -- return non-nil if the benchmark can run here
+:setup        thunk run once before each variant (may create fixtures)
+:run-a        thunk measuring the stock-defaults variant
+:run-b        thunk measuring the Windows-optimized variant
 
 Both :run-a and :run-b take no arguments and return an arbitrary
 value (ignored)."
-  (declare (indent 1))
+  (declare (debug (sexp &rest form)) (indent 1))
   `(progn
      (setf (alist-get ',name backpack-bench--spec-registry)
            (list :name ',name ,@spec))
@@ -102,13 +102,13 @@ Return a list of wall-clock seconds per run."
 
 Return value has the shape:
 
-  (:name NAME :doc DOC :iterations N
-   :a (:min .. :median .. :mean .. :stddev .. :n ..)
-   :b (:min .. :median .. :mean .. :stddev .. :n ..))
+\(:name NAME :doc DOC :iterations N
+:a (:min .. :median .. :mean .. :stddev .. :n ..)
+:b (:min .. :median .. :mean .. :stddev .. :n ..))
 
 or, if the benchmark is unavailable on the current platform,
 
-  (:name NAME :skipped t :reason STRING)."
+\(:name NAME :skipped t :reason STRING)."
   (let* ((name (plist-get spec :name))
          (iter (or (plist-get spec :iterations)
                    backpack-bench-default-iterations))

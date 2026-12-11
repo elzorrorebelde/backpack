@@ -12,7 +12,9 @@
 ;;; Code:
 
 (require 'ert)
+
 (require 'cl-lib)
+
 (require 'backpack-pouch)
 
 (load (expand-file-name "lisp/gears/tools/devenv.el" backpack-emacs-dir) nil t)
@@ -31,7 +33,7 @@
 
 (defmacro backpack-devenv-test--with-project (files root &rest body)
   "Create a project with FILES, bind its root to ROOT and run BODY."
-  (declare (indent 2))
+  (declare (debug (form symbolp &rest form)) (indent 2))
   `(let ((,root (backpack-devenv-test--make-project ,files)))
      (unwind-protect
          (progn ,@body)
@@ -39,19 +41,20 @@
 
 (defmacro backpack-devenv-test--with-caches (&rest body)
   "Run BODY with fresh devenv discovery and environment caches."
-  (declare (indent 0))
+  (declare (debug t) (indent 0))
   `(let ((backpack-devenv--root-cache (make-hash-table :test #'equal))
          (backpack-devenv--environment-cache (make-hash-table :test #'equal))
          (backpack-devenv--warned (make-hash-table :test #'equal)))
      ,@body))
 
 (defun backpack-devenv-test--run-result (code stdout stderr)
-  "Build the plist returned by `backpack-devenv--run' for tests."
+  "Build the plist returned by `backpack-devenv--run' for tests.
+CODE, STDOUT and STDERR are the exit status and the two output streams."
   (list :code code :stdout stdout :stderr stderr))
 
 (defmacro backpack-devenv-test--with-run (code stdout stderr &rest body)
-  "Stub `backpack-devenv--run' while running BODY."
-  (declare (indent 3))
+  "Stub `backpack-devenv--run' to return CODE, STDOUT and STDERR while running BODY."
+  (declare (debug t) (indent 3))
   `(cl-letf (((symbol-function 'backpack-devenv--run)
               (lambda (_root)
                 (backpack-devenv-test--run-result ,code ,stdout ,stderr))))
@@ -59,7 +62,7 @@
 
 (defmacro backpack-devenv-test--capture-messages (&rest body)
   "Run BODY, capturing the strings passed to `message'."
-  (declare (indent 0))
+  (declare (debug t) (indent 0))
   `(let ((messages nil))
      (cl-letf (((symbol-function 'message)
                 (lambda (format-string &rest args)
@@ -226,8 +229,8 @@
       (kill-buffer buffer))))
 
 (ert-deftest test-devenv-denied-project-warns-once ()
-  "Visiting an untrusted project warns once, instructs `devenv allow'
-and never applies an environment."
+  "Visiting an untrusted project warns once.
+It instructs `devenv allow' and never applies an environment."
   :tags '(backpack devenv)
   (backpack-devenv-test--with-caches
     (backpack-devenv-test--with-run

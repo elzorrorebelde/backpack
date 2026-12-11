@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf wgrep
   :doc "edit grep buffers and apply changes to files.
 Used with embark-export to enable multi-file refactoring."

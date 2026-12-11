@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear.
 ;; haskell is not in treesit-auto's default recipe list, so a custom recipe
 ;; is required.

@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf envrc
   :doc "Emacs support for direnv which operates buffer-locally"
   :when (gearp! :tools direnv)

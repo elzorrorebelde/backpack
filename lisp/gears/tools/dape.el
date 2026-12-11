@@ -18,15 +18,12 @@
   (unless (gearp! :tools dape -eldoc)
     (when (gearp! :tools eldoc)
       (add-hook 'dape-mode-hook #'eldoc-mode)))
-
   ;; Repeat-mode for ergonomic keybinding chaining (on by default, opt-out with -repeat)
   (unless (gearp! :tools dape -repeat)
     (add-hook 'dape-mode-hook #'repeat-mode))
-
   ;; avoid performance hits on GNU/Linux and Windows
   (when (or backpack--system-gnu-p backpack--system-windows-p backpack--system-wsl-p)
     (setq read-process-output-max (* 1024 1024)))
-
   ;; avoid performance hits on macOS
   (when backpack--system-macos-p
     (setq read-process-output-max (* 64 1024)))

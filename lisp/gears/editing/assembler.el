@@ -1,24 +1,23 @@
+;;; -*- lexical-binding: t; -*-
+(defun backpack--assembler-setup-h ()
+  "Disable line truncation and enable line numbers in assembly buffers."
+  (toggle-truncate-lines +1)
+  (unless (gearp! :editing assembler -display-line-numbers)
+    (display-line-numbers-mode +1)))
+
 (leaf asm-mode
   :doc "closer to the metal than you ever wanted to be"
   :when (gearp! :editing assembler)
   :hook
   (asm-mode-hook . electric-pair-local-mode)
-  (asm-mode-hook .
-		 (lambda ()
-		   (toggle-truncate-lines +1)
-		   (unless (gearp! :editing assembler -display-line-numbers)
-		     (display-line-numbers-mode +1)))))
+  (asm-mode-hook . backpack--assembler-setup-h))
 
 (leaf nasm-mode
   :doc "NASM x86 assembly major mode"
   :when (gearp! :editing assembler nasm)
   :ensure (nasm-mode :ref "fab76d8e092419c341b6240fcc7123975db177e1")
   :hook (nasm-mode-hook . electric-pair-local-mode)
-  (nasm-mode-hook .
-		  (lambda ()
-		    (toggle-truncate-lines +1)
-		    (unless (gearp! :editing assembler -display-line-numbers)
-		      (display-line-numbers-mode +1)))))
+  (nasm-mode-hook . backpack--assembler-setup-h))
 
 (leaf eglot
   :doc "Language Server Protocol support for assembly"

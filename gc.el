@@ -14,7 +14,9 @@
 
 ;; Set up load paths for base-packages before loading backpack.el
 (add-to-list 'load-path (expand-file-name "base-packages/leaf.el" user-emacs-directory))
+
 (add-to-list 'load-path (expand-file-name "base-packages/leaf-keywords.el" user-emacs-directory))
+
 (add-to-list 'load-path (expand-file-name "lisp" user-emacs-directory))
 
 ;; Load backpack.el which sets up all the infrastructure
@@ -23,12 +25,17 @@
 
 ;; Run garbage collection
 (message "")
+
 (message "========================================")
+
 (message "Backpack Garbage Collection")
+
 (message "========================================")
+
 (message "")
 
 (backpack-gc backpack-gc-dry-run)
 
 (message "")
+
 (kill-emacs 0)

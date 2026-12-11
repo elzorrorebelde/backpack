@@ -53,19 +53,20 @@
   "Non-nil when Emacs is running on NixOS.")
 
 (when (and backpack--system-gnu-p
-	   (getenv-internal "WSLENV"))
+           (getenv-internal "WSLENV"))
   (add-to-list 'backpack-system 'wsl 'append))
 
 (defconst backpack--system-wsl-p (memq 'wsl backpack-system)
   "Non-nil when Emacs is running inside Windows Subsystem for Linux.")
 
 (push :system features)
+
 (put :system 'subfeatures backpack-system)
 
 (when backpack--system-windows-p
   (when-let* ((realhome
-	       (and (null (getenv-internal "HOME"))
-		    (getenv "USERPROFILE"))))
+               (and (null (getenv-internal "HOME"))
+                    (getenv "USERPROFILE"))))
     (setenv "HOME" realhome)
     (setq abbreviated-home-dir nil)))
 

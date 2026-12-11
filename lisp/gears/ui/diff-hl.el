@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf diff-hl
   :doc "VCS change indicators in the fringe"
   :when (gearp! :ui diff-hl)

@@ -3,21 +3,35 @@
 ;;; Code:
 
 (require 'ert)
+
 (require 'cl-lib)
 
 (add-to-list 'load-path (expand-file-name "lisp" backpack-emacs-dir))
+
 (add-to-list 'load-path (expand-file-name "base-packages/leaf.el" backpack-emacs-dir))
+
 (add-to-list 'load-path (expand-file-name "base-packages/leaf-keywords.el" backpack-emacs-dir))
+
 (add-to-list 'load-path (expand-file-name "base-packages/elpaca" backpack-emacs-dir))
+
 (require 'leaf)
+
 (require 'leaf-keywords)
+
 (leaf-keywords-init)
+
 (plist-put leaf-keywords :doctor '`(,@leaf--body))
+
 (plist-put leaf-keywords :fonts '`(,@leaf--body))
+
 (setq leaf-alias-keyword-alist '((:ensure . :elpaca)))
+
 (require 'backpack-pouch)
+
 (require 'backpack-sync)
+
 (backpack--register-native-module-leaf-keyword)
+
 (require 'elpaca)
 
 (defvar backpack-sync-test--native-contexts nil)
@@ -28,11 +42,12 @@
 
 (defun backpack-sync-test--native-builder-fails (context)
   "Signal a synthetic native build error for CONTEXT."
-  (error "synthetic native build failure for %s"
+  (error "Synthetic native build failure for %s"
          (plist-get context :package)))
 
 (defun backpack-sync-test--native-elpaca-entry (package source-dir build-dir ref)
-  "Create a minimal Elpaca entry for PACKAGE and REF."
+  "Create a minimal Elpaca entry for PACKAGE and REF.
+SOURCE-DIR and BUILD-DIR are the entry's source and build directories."
   (elpaca<--create :id package
                    :package (symbol-name package)
                    :source-dir source-dir
@@ -291,7 +306,7 @@ Each spec has the form (ID RECIPE STATUS)."
                            (backpack-process-call directory "make" "target")))
             (should (equal (list directory "make" '("target")) observed)))
           (cl-letf (((symbol-function 'elpaca-process-call)
-                     (lambda (&rest _args) (error "synthetic process start failure"))))
+                     (lambda (&rest _args) (error "Synthetic process start failure"))))
             (let ((result (backpack-process-call directory "missing-tool")))
               (should-not (plist-get result :status))
               (should (string-match-p "synthetic process start failure"
@@ -436,7 +451,7 @@ Each spec has the form (ID RECIPE STATUS)."
           (backpack--setup-elpaca-for-mode)
           (should (memq #'backpack--package-ref-record-queue
                         elpaca-queue-finish-functions)))
-      (advice-remove 'elpaca-activate #'backpack--elpaca-skip-activate-in-sync))))
+      (advice-remove #'elpaca-activate #'backpack--elpaca-skip-activate-in-sync))))
 
 (ert-deftest backpack-sync-package-ref-transition-uses-installed-ref-before-queue-commit ()
   "Expose the installed pin and recipe pin without committing prematurely."

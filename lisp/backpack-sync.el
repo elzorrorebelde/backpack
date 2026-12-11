@@ -29,7 +29,7 @@
 ;;; Variables defined in backpack.el (declared here for byte-compiler)
 
 (defvar backpack-mode 'normal
-  "Current operating mode for Backpack. Set before this file is loaded.")
+  "Current operating mode for Backpack.  Set before this file is loaded.")
 
 (defvar backpack-emacs-dir nil
   "The path of the currently loaded Emacs configuration.")
@@ -50,15 +50,21 @@
   "Alist of (PACKAGE . BUILDER) declarations from `:native-module'.")
 
 (defvar leaf-keywords)
+
 (declare-function leaf-insert-list-before "leaf-keywords")
 
 (require 'backpack-platform)
+
 (require 'subr-x)
 
 (declare-function backpack-sync-mode-p "backpack")
+
 (declare-function backpack-normal-mode-p "backpack")
+
 (declare-function backpack-gc-mode-p "backpack-gc")
+
 (declare-function backpack--gc-collect-package "backpack-gc")
+
 (declare-function backpack-load-gear-files "backpack")
 
 ;;; Packages that should be activated even in sync mode
@@ -74,10 +80,11 @@ Call this macro BEFORE the leaf declaration for packages that need
 to be active during sync (e.g., for installing tree-sitter grammars).
 
 Example:
-  (backpack-enable-on-sync! treesit-auto)
-  (leaf treesit-auto
-    :ensure t
-    :config ...)"
+\(backpack-enable-on-sync! treesit-auto)
+\(leaf treesit-auto
+:ensure t
+:config ...)"
+  (declare (debug (&rest sexp)))
   `(dolist (pkg ',packages)
      (cl-pushnew pkg backpack--enable-on-sync-packages)))
 
@@ -112,7 +119,8 @@ This should be called after packages are built but before their config runs."
   "Advice to skip `elpaca-activate' during sync mode (`backpack ensure').
 Packages are built but not activated in sync mode; activation happens
 in normal mode.  Replaces the old `backpack--sync-build-steps' list, which
-excluded `elpaca--activate-package' in the pre-generic elpaca API."
+excluded `elpaca--activate-package' in the pre-generic elpaca API.
+ORIG-FN is called with E outside sync mode."
   (if (backpack-sync-mode-p)
       (elpaca-continue e)
     (funcall orig-fn e)))
@@ -178,7 +186,7 @@ entry returned by `elpaca-get' for `elpaca'."
                  (if (eq id 'elpaca)
                      entry
                    (funcall original-get id)))))
-      (funcall orig-fn e))))
+             (funcall orig-fn e))))
 
 (defun backpack--elpaca-installed-p ()
   "Return non-nil if elpaca is already installed in the expected location."
@@ -263,8 +271,8 @@ In normal mode, this just loads elpaca if it's already built."
            leaf-keywords :elpaca
            (list :native-module
                  '`((backpack--native-module-register ',leaf--name
-                                                     ',leaf--value
-                                                     ',leaf--raw)
+                                                      ',leaf--value
+                                                      ',leaf--raw)
                     ,@leaf--body))))))
 
 (defun backpack--native-module-register (leaf-name callback-values leaf-raw)
@@ -381,7 +389,7 @@ a version mismatch."
       (error nil))))
 
 (defun backpack--build-version-write (&optional version)
-  "Record VERSION, defaulting to `emacs-version', as the build version."
+  "Record VERSION, defaulting to the variable `emacs-version', as the build version."
   (unless backpack--build-version-file
     (error "Backpack build version file is not configured"))
   (make-directory (file-name-directory backpack--build-version-file) t)
@@ -561,8 +569,8 @@ PACKAGE may be a symbol or a string, as `:package' reaches Backpack in both
 shapes depending on the stage of the Elpaca pipeline."
   (when package
     (file-exists-p (expand-file-name (if (symbolp package)
-                                        (symbol-name package)
-                                      package)
+                                         (symbol-name package)
+                                       package)
                                      elpaca-builds-directory))))
 
 (defun backpack--recipe-skip-unbuilt-in-normal-mode (recipe)
@@ -619,7 +627,7 @@ Called from `elpaca-queue-finish-functions' in sync mode."
   (when (featurep 'elpaca)
     (cond
      ((backpack-sync-mode-p)
-      (advice-add 'elpaca-activate :around #'backpack--elpaca-skip-activate-in-sync)
+      (advice-add #'elpaca-activate :around #'backpack--elpaca-skip-activate-in-sync)
       (add-to-list 'elpaca-recipe-functions #'backpack--recipe-force-rebuild-on-ref-change)
       (add-hook 'elpaca-queue-finish-functions #'backpack--package-ref-record-queue)
       (add-hook 'elpaca-queue-finish-functions #'backpack--finalize-build-version))
@@ -667,12 +675,11 @@ Used in sync mode (`backpack ensure')."
 (with-eval-after-load 'elpaca-menu-org
   (unless (advice-member-p #'backpack--elpaca-menu-org-build-around
                            'elpaca-menu-org--build)
-    (advice-add 'elpaca-menu-org--build :around
+    (advice-add #'elpaca-menu-org--build :around
                 #'backpack--elpaca-menu-org-build-around)))
 
 (with-eval-after-load 'elpaca
   (backpack--setup-elpaca-for-mode)
-
   (defun backpack--elpaca-gc-advice (orig-fn order &rest body)
     "Advice for `elpaca' macro to collect package names during gc mode.
 In gc mode, just collect the package name without actually queuing."
@@ -688,9 +695,7 @@ In gc mode, just collect the package name without actually queuing."
             (backpack--gc-collect-package pkg-name)
             nil)
         (apply orig-fn order body))))
-
-  (advice-add 'elpaca--expand-declaration :around #'backpack--elpaca-gc-advice)
-
+  (advice-add #'elpaca--expand-declaration :around #'backpack--elpaca-gc-advice)
   (defun backpack--elpaca-skip-forms-in-sync-mode (orig-fn q)
     "Advice to skip running deferred forms in sync mode.
 Packages in `backpack--enable-on-sync-packages' will still have their forms run."
@@ -711,8 +716,7 @@ Packages in `backpack--enable-on-sync-packages' will still have their forms run.
            (message "Backpack: Error in forms filtering: %S" err)
            (funcall orig-fn q)))
       (funcall orig-fn q)))
-
-  (advice-add 'elpaca--finalize-queue :around #'backpack--elpaca-skip-forms-in-sync-mode))
+  (advice-add #'elpaca--finalize-queue :around #'backpack--elpaca-skip-forms-in-sync-mode))
 
 ;;; Interactive ensure command
 

@@ -9,20 +9,23 @@
 
 (defmacro gear! (&rest gear)
   "Declare the GEAR to use."
+  (declare (debug (&rest sexp)))
   `(setq backpack--gear ',gear))
 
 (defmacro gearp! (pouch gear &optional flag)
   "Check if GEAR in POUCH was enabled.
 
 For example, if `(gear! :ui (theme doom-one))' then:
-(gearp! :ui) => nil
-(gearp! :ui theme) => t
-(gearp! :ui theme doom-one) => t
-(gearp! :ui emacs) => nil"
+\(gearp! :ui) => nil
+\(gearp! :ui theme) => t
+\(gearp! :ui theme doom-one) => t
+\(gearp! :ui nothing) => nil"
+  (declare (debug (sexp sexp &optional sexp)))
   `(backpack--gearp!-impl ',pouch ',gear ',flag))
 
 (defmacro gear-with-any-flagp! (pouch gear &rest flags)
   "Check if GEAR in POUCH was enabled with any FLAGS."
+  (declare (debug (sexp sexp &rest sexp)))
   (let ((flags-sym (gensym "flags"))
         (flag-sym (gensym "flag"))
         (found-sym (gensym "found")))
@@ -48,35 +51,31 @@ Return non-nil if GEAR in POUCH is active, optionally with FLAG."
         (ourflag nil)
         (has-gears nil))
     (cl-loop for thing in backpack--gear
-	     unless (or
-		     (and (eq pouch category) (eq gear module) (null flag))
-		     (and (eq pouch category) (eq gear module) (eq ourflag flag)))
+             unless (or
+                     (and (eq pouch category) (eq gear module) (null flag))
+                     (and (eq pouch category) (eq gear module) (eq ourflag flag)))
              do
              (cond
               ;; the first element is not a pouch/category
               ((and (null category)
                     (not (keywordp thing)))
-               (error "gear '%s' is not part of a pouch" thing))
-
+               (error "Gear '%s' is not part of a pouch" thing))
               ;; two pouches in a row without defining gears
               ((and (not has-gears)
                     category
                     (keywordp thing))
                (error "last pouch '%s' did not use any gear" category))
-
               ;; found a pouch/category -- reset per-pouch state
               ((keywordp thing)
                (setq category thing
                      module nil
                      ourflag nil
                      has-gears nil))
-
               ;; found a gear/module symbol
               ((symbolp thing)
                (setq has-gears t)
                (when (eq thing gear)
                  (setq module thing)))
-
               ;; found a list! => gear + flags
               ((listp thing)
                (setq has-gears t)
@@ -86,7 +85,6 @@ Return non-nil if GEAR in POUCH is active, optionally with FLAG."
                    (setq module name)
                    (when (memq flag flags)
                      (setq ourflag flag)))))))
-
     ;; return result
     (or
      (and (eq pouch category) (eq gear module) (null flag))

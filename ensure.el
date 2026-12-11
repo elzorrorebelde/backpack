@@ -16,7 +16,9 @@
 ;; Set up load paths for base-packages before loading backpack.el
 ;; This is needed because backpack.el requires leaf at load time
 (add-to-list 'load-path (expand-file-name "base-packages/leaf.el" user-emacs-directory))
+
 (add-to-list 'load-path (expand-file-name "base-packages/leaf-keywords.el" user-emacs-directory))
+
 (add-to-list 'load-path (expand-file-name "lisp" user-emacs-directory))
 
 ;; Load backpack.el which sets up all the infrastructure
@@ -218,8 +220,13 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
   (backpack--install-treesit-grammars))
 
 (message "")
+
 (message "========================================")
+
 (message "Backpack synchronization complete!")
+
 (message "You can now start Emacs normally.")
+
 (message "========================================")
+
 (kill-emacs 0)

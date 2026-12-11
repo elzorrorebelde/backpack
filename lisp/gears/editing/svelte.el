@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'svelte "30.1")
   (backpack-treesit-recipe! svelte
@@ -7,17 +8,19 @@
     :ext "\\.svelte\\'"
     :versions ((:until-abi 14 :revision "ae5199db47757f785e43a14b332118a5474de1a2"))))
 
+(defun backpack--svelte-setup-h ()
+  "Disable line truncation and enable line numbers in Svelte buffers."
+  (toggle-truncate-lines +1)
+  (unless (gearp! :editing svelte -display-line-numbers)
+    (display-line-numbers-mode +1)))
+
 (leaf svelte-mode
   :doc "a minor mode for Svelte component files"
   :when (gearp! :editing svelte)
   :ensure (svelte-mode :ref "ac8fba901dc790976f9893e338c8ad1241b897c6")
   :hook
   ((svelte-mode-hook svelte-ts-mode-hook) . electric-pair-local-mode)
-  ((svelte-mode-hook svelte-ts-mode-hook) .
-   (lambda ()
-     (toggle-truncate-lines +1)
-     (unless (gearp! :editing svelte -display-line-numbers)
-       (display-line-numbers-mode +1)))))
+  ((svelte-mode-hook svelte-ts-mode-hook) . backpack--svelte-setup-h))
 
 (leaf svelte-ts-mode
   :doc "tree-sitter support for Svelte"

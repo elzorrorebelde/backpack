@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear.
 ;; hyprlang is not in treesit-auto's default recipe list, so a custom recipe
 ;; is required.  This must be outside the leaf form so it runs immediately
@@ -19,10 +20,10 @@
   :hook
   (hyprlang-ts-mode-hook . electric-pair-local-mode)
   (hyprlang-ts-mode-hook .
-			 (lambda ()
-			   (toggle-truncate-lines +1)
-			   (unless (gearp! :editing hyprland -display-line-numbers)
-			     (display-line-numbers-mode +1)))))
+                         (lambda ()
+                           (toggle-truncate-lines +1)
+                           (unless (gearp! :editing hyprland -display-line-numbers)
+                             (display-line-numbers-mode +1)))))
 
 (leaf eglot
   :doc "Language Server Protocol support for hyprlang-ts-mode"

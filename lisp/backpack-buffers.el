@@ -43,7 +43,7 @@ other real buffer is available.")
 
 (defvar backpack-real-buffer-modes
   '(dired-mode comint-mode eshell-mode shell-mode
-    term-mode vterm-mode eat-mode)
+               term-mode vterm-mode eat-mode)
   "Major modes always considered real.
 Buffers with these modes are treated as real even if they are not
 visiting a file.  Inspired by `doom-real-buffer-modes'.")
@@ -59,7 +59,7 @@ Inspired by `doom-real-buffer-functions'.")
   "Hook of functions returning non-nil if a buffer is unreal.
 Each function receives one argument: the buffer.  A buffer is
 considered unreal only when none of the higher-priority checks
-(buffer-local override, mode whitelist, `backpack-real-buffer-functions')
+\(buffer-local override, mode whitelist, `backpack-real-buffer-functions')
 match AND at least one function here returns non-nil.
 Inspired by `doom-unreal-buffer-functions'.")
 
@@ -99,7 +99,7 @@ when a buffer is later displayed in a regular window."
 A buffer is real if any of these conditions hold (checked in order):
 
 1. Its buffer-local `backpack-real-buffer-p' variable is non-nil
-   (but not the symbol `unreal').
+\(but not the symbol `unreal').
 2. Its major mode is in `backpack-real-buffer-modes'.
 3. Any function in `backpack-real-buffer-functions' returns non-nil.
 4. No function in `backpack-unreal-buffer-functions' returns non-nil.
@@ -254,12 +254,20 @@ extended with same-mode priority."
 ;; Default Emacs binds C-x k to kill-buffer which prompts and bypasses advice.
 (global-set-key (kbd "C-x k") #'kill-current-buffer)
 
+(defun backpack--delete-buffer-window-h (&rest _)
+  "Delete the window showing the current buffer, if any.
+Meant for buffer-local `kill-buffer-hook' and process exit hooks."
+  (when-let* ((win (get-buffer-window)))
+    (delete-window win)))
+
 ;;;; Activate
 
 (add-hook 'window-buffer-change-functions
           #'backpack--mark-side-window-buffers-h)
+
 (add-hook 'kill-buffer-query-functions #'backpack-protect-fallback-buffer-h)
-(advice-add 'kill-current-buffer :before-until
+
+(advice-add #'kill-current-buffer :before-until
             #'backpack--switch-to-fallback-buffer-maybe-a)
 
 (provide 'backpack-buffers)

@@ -1,13 +1,14 @@
+;;; -*- lexical-binding: t; -*-
 (leaf cc-mode
   :doc "[NSLanguage sendMessage:@\"from the 80s with love\"]"
   :when (gearp! :editing objc)
   :hook
   (objc-mode-hook . electric-pair-local-mode)
   (objc-mode-hook .
-		  (lambda ()
-		    (toggle-truncate-lines +1)
-	    (unless (gearp! :editing objc -display-line-numbers)
-	      (display-line-numbers-mode +1)))))
+                  (lambda ()
+                    (toggle-truncate-lines +1)
+            (unless (gearp! :editing objc -display-line-numbers)
+              (display-line-numbers-mode +1)))))
 
 (leaf eglot
   :doc "Language Server Protocol support for Objective-C"

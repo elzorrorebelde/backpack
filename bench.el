@@ -23,8 +23,11 @@
 ;; Mirror the path dance ensure.el / gc.el do, so base-packages libraries are
 ;; on the load-path for anything the benchmark harness might pull in.
 (add-to-list 'load-path (expand-file-name "base-packages/leaf.el" backpack-bench--repo-root))
+
 (add-to-list 'load-path (expand-file-name "base-packages/leaf-keywords.el" backpack-bench--repo-root))
+
 (add-to-list 'load-path (expand-file-name "lisp" backpack-bench--repo-root))
+
 (add-to-list 'load-path (expand-file-name "test/benchmark" backpack-bench--repo-root))
 
 ;; Suppress the "Elpaca is not installed" display-warning that backpack.el
@@ -34,7 +37,9 @@
 ;; before mutating `warning-suppress-log-types' avoids the "defining as
 ;; dynamic an already lexical var" complaint under lexical-binding.
 (require 'warnings)
+
 (add-to-list 'warning-suppress-log-types '(backpack))
+
 (let ((backpack-file (expand-file-name "lisp/backpack.el"
                                        backpack-bench--repo-root)))
   (load backpack-file nil nil nil t))

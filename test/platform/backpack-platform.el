@@ -1,9 +1,11 @@
 ;;; backpack-platform.el --- Tests for platform detection -*- lexical-binding: t; -*-
 
 (require 'ert)
+
 (require 'cl-lib)
 
 (add-to-list 'load-path (expand-file-name "lisp" backpack-emacs-dir))
+
 (require 'backpack-platform)
 
 (ert-deftest backpack-platform-detects-nixos-with-marker-on-linux ()

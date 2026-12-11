@@ -1,10 +1,11 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear.
 ;; The split_parser branch reorganised the repo so there is no src/ in the
 ;; root; both markdown and markdown-inline grammars live in subdirectories.
 ;; markdown-inline is not in treesit-auto's default recipe list at all.
 (when (or (backpack-treesit-was-asked 'markdown)
-	  ;; Clojure needs markdown inline
-	  (backpack-treesit-was-asked 'clojure "30.1"))
+          ;; Clojure needs markdown inline
+          (backpack-treesit-was-asked 'clojure "30.1"))
   (backpack-treesit-recipe! markdown
     :ts-mode 'markdown-ts-mode
     :remap '(markdown-mode gfm-mode)
@@ -12,7 +13,6 @@
     :revision "split_parser"
     :versions ((:until-abi 14 :revision "31c557edb2702e753accdb21c95451d5b9877037"))
     :source-dir "tree-sitter-markdown/src")
-
   (backpack-treesit-recipe! markdown-inline
     :ts-mode 'markdown-ts-mode
     :url "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
@@ -37,12 +37,12 @@
   :emacs< 31
   :ensure (markdown-ts-mode :ref "801579b9b955f63673dd6dc9742c1fd5311b76c9")
   :when (and (gearp! :editing markdown)
-	     (not (gearp! :editing markdown -treesit)))
+             (not (gearp! :editing markdown -treesit)))
   :require t)
 
 (leaf markdown-ts-mode
   :doc "tree-sitter support for Markdown (built-in, Emacs >= 31)"
   :emacs>= 31
   :when (and (gearp! :editing markdown)
-	     (not (gearp! :editing markdown -treesit)))
+             (not (gearp! :editing markdown -treesit)))
   :require t)

@@ -260,7 +260,8 @@ Return the frame plist."
 
 (defun backpack-startup-profile--safe-push (kind name &optional file)
   "Like `backpack-startup-profile--push' but never signal.
-Return nil when recording failed."
+FILE, when non-nil, is the source file of the entry.
+Return nil when recording a KIND entry NAME failed."
   (condition-case err
       (backpack-startup-profile--push kind name file)
     (error (backpack-startup-profile--record-error err) nil)))
@@ -760,7 +761,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
                         errors)))
       (insert "\nNote: advice and the CPU profiler add overhead; compare runs,\n")
       (insert "not absolute numbers, when investigating regressions.\n")
-
       ;; Timeline
       (insert "\nPhase timeline\n--------------\n")
       (insert (format "%9s %9s %9s %4s %7s  %s\n"
@@ -774,7 +774,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
                         (backpack-startup-profile--percent
                          (plist-get mark :step) total)
                         (or (plist-get mark :name) "?"))))
-
       ;; Hooks
       (let ((hooks (sort (backpack-startup-profile--nodes-of-kind data '(hook))
                          (lambda (a b)
@@ -789,7 +788,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
                             (backpack-startup-profile--ms (plist-get node :total))
                             (backpack-startup-profile--ms (plist-get node :gc))
                             (plist-get node :name))))))
-
       ;; Elpaca
       (when elpaca
         (let ((packages (plist-get elpaca :packages))
@@ -825,7 +823,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
                               (backpack-startup-profile--ms (plist-get step :total))
                               (plist-get step :package)
                               (plist-get step :name)))))))
-
       ;; Loads and requires
       (let ((loads (backpack-startup-profile--significant-nodes
                     (backpack-startup-profile--nodes-of-kind data '(load require))
@@ -846,7 +843,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
                             (plist-get node :kind)
                             (make-string (min (or (plist-get node :depth) 0) 12) ?\s)
                             (backpack-startup-profile--node-label node))))))
-
       ;; Tree
       (when (eq backpack-startup-profile--report-view 'tree)
         (let* ((loads (backpack-startup-profile--significant-nodes
@@ -885,8 +881,7 @@ When SHOW-ALL is non-nil, include insignificant entries."
             (insert "\nLoad tree\n---------\n")
             (insert (format "%9s  %s\n" "self(ms)" "name"))
             (backpack-startup-profile--insert-tree
-             roots children 0 show-all (if show-all 100000 400)))))
-
+             roots children 0 (if show-all 100000 400) :show-all show-all))))
       ;; Gears
       (let ((gears nil))
         (dolist (node nodes)
@@ -901,7 +896,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
                             (backpack-startup-profile--ms (plist-get node :self))
                             (backpack-startup-profile--ms (plist-get node :total))
                             (backpack-startup-profile--relative-file node))))))
-
       ;; User forms
       (let ((forms (sort (backpack-startup-profile--nodes-of-kind data '(form))
                          (lambda (a b)
@@ -914,7 +908,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
             (insert (format "%9s  %s\n"
                             (backpack-startup-profile--ms (plist-get node :total))
                             (plist-get node :name))))))
-
       ;; CPU
       (let ((top (plist-get cpu :top)))
         (when top
@@ -925,7 +918,6 @@ When SHOW-ALL is non-nil, include insignificant entries."
             (insert (format "%8s %8.1f %6.1f%%  %s\n"
                             (nth 1 entry) (nth 3 entry) (nth 2 entry)
                             (nth 0 entry))))))
-
       ;; Environment
       (insert "\nEnvironment\n-----------\n")
       (insert (format "Emacs                 : %s\n"
@@ -948,7 +940,8 @@ When SHOW-ALL is non-nil, include insignificant entries."
           (insert (format "  %s\n" message))))
       (buffer-string))))
 
-(defun backpack-startup-profile--insert-tree (nodes children depth show-all limit)
+(cl-defun backpack-startup-profile--insert-tree (nodes children depth limit
+                                                 &key show-all)
   "Insert NODES and their CHILDREN into the current buffer.
 DEPTH controls indentation.  SHOW-ALL keeps insignificant entries.
 LIMIT bounds the number of lines.  Return the remaining limit."
@@ -967,7 +960,7 @@ LIMIT bounds the number of lines.  Return the remaining limit."
           (setq remaining
                 (backpack-startup-profile--insert-tree
                  (gethash (plist-get node :id) children)
-                 children (1+ depth) show-all remaining))))
+                 children (1+ depth) remaining :show-all show-all))))
       (setq nodes (cdr nodes)))
     remaining))
 
@@ -1276,7 +1269,7 @@ LIMIT bounds the number of lines.  Return the remaining limit."
                                   (/ (round (* 100.0 (or (nth 3 entry) 0.0)))
                                      100.0))))
                     (backpack-startup-profile--take
-                     (plist-get cpu :top) 20))))))))) 
+                     (plist-get cpu :top) 20)))))))))
 
 (defun backpack-startup-profile--format-json (data)
   "Return DATA as a JSON string, or nil if serialization fails."
@@ -1352,8 +1345,7 @@ LIMIT bounds the number of lines.  Return the remaining limit."
 
 (define-derived-mode backpack-startup-profile-mode special-mode
   "Backpack-Startup-Profile"
-  "Major mode for the Backpack startup profile report.\n
-\\{backpack-startup-profile-mode-map}"
+  "Major mode for the Backpack startup profile report.\n\n\\{backpack-startup-profile-mode-map}"
   (setq truncate-lines t)
   (setq buffer-read-only t)
   (setq header-line-format '(:eval (backpack-startup-profile--header-line))))
@@ -1449,39 +1441,39 @@ waits."
                    (backpack-startup-profile--record-error err)
                    nil))))
     (list :version 1
-        :timestamp (format-time-string "%Y-%m-%dT%H:%M:%S%z")
-        :emacs-version emacs-version
-        :system-type (symbol-name system-type)
-        :system-configuration system-configuration
-        :native-comp (and (fboundp 'native-comp-available-p)
-                          (native-comp-available-p))
-        :graphic (display-graphic-p)
-        :daemon (and (fboundp 'daemonp) (daemonp))
-        :origin 0.0
-        :total backpack-startup-profile--finish-time
-        :after-init-time (and (boundp 'after-init-time)
-                              after-init-time
-                              (backpack-startup-profile--time->offset
-                               after-init-time))
-        :backpack-init-time (and (boundp 'backpack-init-time)
-                                  backpack-init-time)
-        :displayed-buffer backpack-startup-profile--displayed-buffer
-        :inhibit-startup-screen (and (boundp 'inhibit-startup-screen)
-                                     inhibit-startup-screen)
-        :initial-buffer-choice (and (boundp 'initial-buffer-choice)
-                                    initial-buffer-choice)
-        :warnings (if (boundp 'delayed-warnings-list)
-                      (length delayed-warnings-list)
-                    0)
-        :gcs gcs-done
-        :gc-elapsed (float gc-elapsed)
-        :errors backpack-startup-profile--errors
-        :error-messages (reverse backpack-startup-profile--error-messages)
-        :marks (reverse backpack-startup-profile--marks)
-        :nodes (reverse backpack-startup-profile--nodes)
-        :elpaca elpaca
-        :cpu (list :file backpack-startup-profile--cpu-file
-                   :top backpack-startup-profile--cpu-top))))
+          :timestamp (format-time-string "%Y-%m-%dT%H:%M:%S%z")
+          :emacs-version emacs-version
+          :system-type (symbol-name system-type)
+          :system-configuration system-configuration
+          :native-comp (and (fboundp 'native-comp-available-p)
+                            (native-comp-available-p))
+          :graphic (display-graphic-p)
+          :daemon (and (fboundp 'daemonp) (daemonp))
+          :origin 0.0
+          :total backpack-startup-profile--finish-time
+          :after-init-time (and (boundp 'after-init-time)
+                                after-init-time
+                                (backpack-startup-profile--time->offset
+                                 after-init-time))
+          :backpack-init-time (and (boundp 'backpack-init-time)
+                                   backpack-init-time)
+          :displayed-buffer backpack-startup-profile--displayed-buffer
+          :inhibit-startup-screen (and (boundp 'inhibit-startup-screen)
+                                       inhibit-startup-screen)
+          :initial-buffer-choice (and (boundp 'initial-buffer-choice)
+                                      initial-buffer-choice)
+          :warnings (if (boundp 'delayed-warnings-list)
+                        (length delayed-warnings-list)
+                      0)
+          :gcs gcs-done
+          :gc-elapsed (float gc-elapsed)
+          :errors backpack-startup-profile--errors
+          :error-messages (reverse backpack-startup-profile--error-messages)
+          :marks (reverse backpack-startup-profile--marks)
+          :nodes (reverse backpack-startup-profile--nodes)
+          :elpaca elpaca
+          :cpu (list :file backpack-startup-profile--cpu-file
+                     :top backpack-startup-profile--cpu-top))))
 
 (defun backpack-startup-profile--finish ()
   "Finish the current profile at the first idle moment after startup."

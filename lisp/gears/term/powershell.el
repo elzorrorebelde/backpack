@@ -13,7 +13,6 @@ If a PowerShell window is visible, delete it.  Otherwise open one."
       (if (get-buffer "*PowerShell*")
           (pop-to-buffer "*PowerShell*")
         (powershell "*PowerShell*"))))
-
   (defun backpack/powershell-project ()
     "Open PowerShell at the current project root.
 Creates a per-project buffer named *PowerShell:<project>*."
@@ -41,6 +40,23 @@ Creates a per-project buffer named *PowerShell:<project>*."
 
 ;; -- Main leaf block --
 
+(defun backpack--powershell-exec-h ()
+  "Set up a freshly started PowerShell process buffer.
+Close its window when the buffer is killed and when the process exits."
+  (when (string-prefix-p "*PowerShell" (buffer-name))
+    (add-hook 'kill-buffer-hook #'backpack--delete-buffer-window-h nil t)
+    (when-let* ((proc (get-buffer-process (current-buffer))))
+      (set-process-sentinel
+       proc
+       (lambda (p _event)
+         (unless (process-live-p p)
+           (when-let* ((buf (process-buffer p)))
+             (when (buffer-live-p buf)
+               (let ((win (get-buffer-window buf t)))
+                 (kill-buffer buf)
+                 (when (and win (window-live-p win))
+                   (ignore-errors (delete-window win))))))))))))
+
 (leaf powershell
   :doc "Inferior PowerShell shell inside Emacs"
   :when (gearp! :term powershell)
@@ -51,25 +67,4 @@ Creates a per-project buffer named *PowerShell:<project>*."
   ("C-c t p" . backpack/term-project)
   :config
   ;; Kill buffer and close window when the PowerShell process exits or is killed.
-  (add-hook 'comint-exec-hook
-            (lambda ()
-              (when (string-prefix-p "*PowerShell" (buffer-name))
-                (add-hook 'kill-buffer-hook
-                          (lambda ()
-                            (when-let* ((win (get-buffer-window)))
-                              (delete-window win)))
-                          nil t)
-                (when-let* ((proc (get-buffer-process (current-buffer))))
-                  (set-process-sentinel
-                   proc
-                   (lambda (p _event)
-                     (unless (process-live-p p)
-                       (when-let* ((buf (process-buffer p)))
-                         (when (buffer-live-p buf)
-                           (let ((win (get-buffer-window buf t)))
-                             (kill-buffer buf)
-                             (when (and win (window-live-p win))
-                               (ignore-errors (delete-window win))))))))))))))
-
-
-
+  (add-hook 'comint-exec-hook #'backpack--powershell-exec-h))

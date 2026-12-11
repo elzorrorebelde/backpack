@@ -16,6 +16,7 @@
 ;;   run-e2e-treesit emacs-rolling .
 
 (require 'ert)
+
 (require 'treesit nil t)
 
 ;;; --- Accumulator for gear declarations -----------------------------------
@@ -35,21 +36,21 @@ declarations for init.el generation (step 2 of the orchestrator).")
   "Declare an end-to-end tree-sitter test called NAME.
 
 PROPS is a plist with the following keys:
-  :gear     -- List of gear symbols, e.g. (go) or (go lsp).
-               Only the first element is used as the gear name for
-               the `gear!' declaration under `:editing'.
-  :file     -- Filename to create, e.g. \"main.go\".
-  :content  -- String to write into the file (parsers need some
-               content to detect the language).
-  :treesit  -- Expected tree-sitter language symbol, e.g. `go'.
+:gear     -- List of gear symbols, e.g. (go) or (go lsp).
+Only the first element is used as the gear name for
+the `gear!' declaration under `:editing'.
+:file     -- Filename to create, e.g. \"main.go\".
+:content  -- String to write into the file (parsers need some
+content to detect the language).
+:treesit  -- Expected tree-sitter language symbol, e.g. `go'.
 
 This macro does two things at load time:
 1. Accumulates the gear declaration so `backpack-e2e--build-gear-form'
-   can produce the combined `gear!' for init.el generation.
+can produce the combined `gear!' for init.el generation.
 2. Generates an `ert-deftest' called `e2e-treesit-NAME' that creates
-   a temporary file, visits it, and asserts that `treesit-language-at'
-   returns the expected language."
-  (declare (indent 1))
+a temporary file, visits it, and asserts that `treesit-language-at'
+returns the expected language."
+  (declare (debug (sexp &rest form)) (indent 1))
   (let ((test-name (intern (format "e2e-treesit-%s" name)))
         (gear     (plist-get props :gear))
         (file     (plist-get props :file))
@@ -62,7 +63,6 @@ This macro does two things at load time:
                                 :content ,content
                                 :treesit ',ts-lang))
              backpack-e2e--test-specs)
-
        ;; 2. Generate ERT test (skipped when only generating init.el)
        (unless backpack-e2e--generate-only
          (ert-deftest ,test-name ()
@@ -81,18 +81,15 @@ This macro does two things at load time:
                    ;; Write the test file
                    (with-temp-file tmp-file
                      (insert ,content))
-
                    ;; Visit it -- capture any error from mode hooks
                    (condition-case err
                        (setq buf (find-file-noselect tmp-file))
                      (error
                       (ert-fail
                        (format "Error visiting %s: %S" ,file err))))
-
                    ;; Verify tree-sitter is active
                    (with-current-buffer buf
                      (should (eq (treesit-language-at (point)) ',ts-lang))))
-
                ;; Cleanup: kill buffer and remove temp files
                (when (and buf (buffer-live-p buf))
                  (kill-buffer buf))
@@ -101,167 +98,167 @@ This macro does two things at load time:
 ;;; --- Test declarations ---------------------------------------------------
 
 (backpack-e2e-treesit-test go
-			   :gear (go)
-			   :file "main.go"
-			   :content "package main"
-			   :treesit go)
+                           :gear (go)
+                           :file "main.go"
+                           :content "package main"
+                           :treesit go)
 
 (backpack-e2e-treesit-test nix
-			   :gear (nix)
-			   :file "default.nix"
-			   :content "{ pkgs ? import <nixpkgs> {} }: pkgs"
-			   :treesit nix)
+                           :gear (nix)
+                           :file "default.nix"
+                           :content "{ pkgs ? import <nixpkgs> {} }: pkgs"
+                           :treesit nix)
 
 ;; lua-ts-mode was added in Emacs 30; on Emacs 29.x treesit-auto cannot
 ;; remap lua-mode to it, so this test will fail on 29.x by design.
 (when (> emacs-major-version 30)
   (backpack-e2e-treesit-test lua
-			     :gear (lua)
-			     :file "init.lua"
-			     :content "local M = {}\nreturn M"
-			     :treesit lua))
+                             :gear (lua)
+                             :file "init.lua"
+                             :content "local M = {}\nreturn M"
+                             :treesit lua))
 
 (backpack-e2e-treesit-test cpp
-			   :gear (cpp)
-			   :file "main.cpp"
-			   :content "#include <iostream>\nint main() { return 0; }"
-			   :treesit cpp)
+                           :gear (cpp)
+                           :file "main.cpp"
+                           :content "#include <iostream>\nint main() { return 0; }"
+                           :treesit cpp)
 
 (backpack-e2e-treesit-test terraform
-			   :gear (terraform)
-			   :file "main.tf"
-			   :content "resource \"time_static\" \"time_update\" {}"
-			   :treesit terraform)
+                           :gear (terraform)
+                           :file "main.tf"
+                           :content "resource \"time_static\" \"time_update\" {}"
+                           :treesit terraform)
 
 (backpack-e2e-treesit-test markdown
-			   :gear (markdown)
-			   :file "README.md"
-			   :content "# Hello World"
-			   :treesit markdown)
+                           :gear (markdown)
+                           :file "README.md"
+                           :content "# Hello World"
+                           :treesit markdown)
 
 (backpack-e2e-treesit-test c
-			   :gear (c)
-			   :file "main.c"
-			   :content "#include <std.io>"
-			   :treesit c)
+                           :gear (c)
+                           :file "main.c"
+                           :content "#include <std.io>"
+                           :treesit c)
 
 (backpack-e2e-treesit-test cmake
-			   :gear (cmake)
-			   :file "CMakeLists.txt"
-			   :content " "
-			   :treesit cmake)
+                           :gear (cmake)
+                           :file "CMakeLists.txt"
+                           :content " "
+                           :treesit cmake)
 
 (backpack-e2e-treesit-test haskell
-			   :gear (haskell)
-			   :file "main.hs"
-			   :content " "
-			   :treesit haskell)
+                           :gear (haskell)
+                           :file "main.hs"
+                           :content " "
+                           :treesit haskell)
 
 (backpack-e2e-treesit-test json
-			   :gear (json)
-			   :file "main.json"
-			   :content "{}"
-			   :treesit json)
+                           :gear (json)
+                           :file "main.json"
+                           :content "{}"
+                           :treesit json)
 
 (backpack-e2e-treesit-test python
-			   :gear (python)
-			   :file "main.py"
-			   :content "import this"
-			   :treesit python)
+                           :gear (python)
+                           :file "main.py"
+                           :content "import this"
+                           :treesit python)
 
 (backpack-e2e-treesit-test rust
-			   :gear (rust)
-			   :file "main.rs"
-			   :content "let a"
-			   :treesit rust)
+                           :gear (rust)
+                           :file "main.rs"
+                           :content "let a"
+                           :treesit rust)
 
 (backpack-e2e-treesit-test toml
-			   :gear (toml)
-			   :file "main.toml"
-			   :content "hello: world"
-			   :treesit toml)
+                           :gear (toml)
+                           :file "main.toml"
+                           :content "hello: world"
+                           :treesit toml)
 
 (backpack-e2e-treesit-test yaml
-			   :gear (yaml)
-			   :file "main.yml"
-			   :content "hello: world"
-			   :treesit yaml)
+                           :gear (yaml)
+                           :file "main.yml"
+                           :content "hello: world"
+                           :treesit yaml)
 
 (backpack-e2e-treesit-test gomod
-			   :gear (go)
-			   :file "go.mod"
-			   :content "module example.com\n\ngo 1.21\n"
-			   :treesit gomod)
+                           :gear (go)
+                           :file "go.mod"
+                           :content "module example.com\n\ngo 1.21\n"
+                           :treesit gomod)
 
 ;; The hyprlang ext pattern is /hypr/.*\.conf\' so the file must live under
 ;; a directory named "hypr/".  The e2e macro creates parent dirs as needed.
 (backpack-e2e-treesit-test hyprlang
-			   :gear (hyprland)
-			   :file "hypr/hyprland.conf"
-			   :content "monitor=,preferred,auto,1\n"
-			   :treesit hyprlang)
+                           :gear (hyprland)
+                           :file "hypr/hyprland.conf"
+                           :content "monitor=,preferred,auto,1\n"
+                           :treesit hyprlang)
 
 (backpack-e2e-treesit-test javascript
-			   :gear (javascript)
-			   :file "main.js"
-			   :content "const x = 1;\n"
-			   :treesit javascript)
+                           :gear (javascript)
+                           :file "main.js"
+                           :content "const x = 1;\n"
+                           :treesit javascript)
 
 (backpack-e2e-treesit-test typescript
-			   :gear (typescript)
-			   :file "main.ts"
-			   :content "const x: number = 1;\n"
-			   :treesit typescript)
+                           :gear (typescript)
+                           :file "main.ts"
+                           :content "const x: number = 1;\n"
+                           :treesit typescript)
 
 (backpack-e2e-treesit-test tsx
-			   :gear (typescript)
-			   :file "main.tsx"
-			   :content "const App = () => <div />;\n"
-			   :treesit tsx)
+                           :gear (typescript)
+                           :file "main.tsx"
+                           :content "const App = () => <div />;\n"
+                           :treesit tsx)
 
 (backpack-e2e-treesit-test html
-			   :gear (html)
-			   :file "index.html"
-			   :content "<!DOCTYPE html>\n<html></html>\n"
-			   :treesit html)
+                           :gear (html)
+                           :file "index.html"
+                           :content "<!DOCTYPE html>\n<html></html>\n"
+                           :treesit html)
 
 (backpack-e2e-treesit-test css
-			   :gear (css)
-			   :file "main.css"
-			   :content "body { margin: 0; }\n"
-			   :treesit css)
+                           :gear (css)
+                           :file "main.css"
+                           :content "body { margin: 0; }\n"
+                           :treesit css)
 
 (backpack-e2e-treesit-test svelte
-			   :gear (svelte)
-			   :file "App.svelte"
-			   :content "<script>let count = 0;</script>\n"
-			   :treesit svelte)
+                           :gear (svelte)
+                           :file "App.svelte"
+                           :content "<script>let count = 0;</script>\n"
+                           :treesit svelte)
 
 ;; clojure-ts-mode requires Emacs 30+; skip on older versions.
 (when (> emacs-major-version 29)
   (backpack-e2e-treesit-test clojure
-			     :gear (clojure)
-			     :file "core.clj"
-			     :content "(ns core)\n"
-			     :treesit clojure))
+                             :gear (clojure)
+                             :file "core.clj"
+                             :content "(ns core)\n"
+                             :treesit clojure))
 
 (backpack-e2e-treesit-test kotlin
-			   :gear (kotlin)
-			   :file "Main.kt"
-			   :content "fun main() {}\n"
-			   :treesit kotlin)
+                           :gear (kotlin)
+                           :file "Main.kt"
+                           :content "fun main() {}\n"
+                           :treesit kotlin)
 
 (backpack-e2e-treesit-test java
-			   :gear (java)
-			   :file "Main.java"
-			   :content "class Main {}\n"
-			   :treesit java)
+                           :gear (java)
+                           :file "Main.java"
+                           :content "class Main {}\n"
+                           :treesit java)
 
 (backpack-e2e-treesit-test dart
-			   :gear (dart)
-			   :file "main.dart"
-			   :content "void main() {}\n"
-			   :treesit dart)
+                           :gear (dart)
+                           :file "main.dart"
+                           :content "void main() {}\n"
+                           :treesit dart)
 
 ;;; --- Interactive test runner (used by step 4 of the orchestrator) ---------
 
@@ -324,13 +321,11 @@ packages are fully activated and tree-sitter grammars are discoverable."
   (let ((results nil)
         (failures 0)
         (total 0))
-
     ;; Emit global diagnostics once before running any tests
     (push (format "--- Diagnostics at test start ---\n%s\n  backpack--treesit-langs: %s\n---"
                   (backpack-e2e--diagnostics)
                   (bound-and-true-p backpack--treesit-langs))
           results)
-
     (dolist (spec (reverse backpack-e2e--test-specs))
       (let* ((name    (car spec))
              (props   (cdr spec))
@@ -373,7 +368,6 @@ packages are fully activated and tree-sitter grammars are discoverable."
           (when (and buf (buffer-live-p buf))
             (kill-buffer buf))
           (delete-directory tmp-dir t))))
-
     ;; Write results file
     (setq results (nreverse results))
     (let ((report (concat "E2E Tree-sitter Test Results\n"
@@ -387,7 +381,6 @@ packages are fully activated and tree-sitter grammars are discoverable."
         (with-temp-file backpack-e2e--results-file
           (insert report)))
       (princ report #'external-debugging-output))
-
     (kill-emacs failures)))
 
 (defun backpack-e2e--run-and-exit ()

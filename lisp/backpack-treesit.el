@@ -34,6 +34,7 @@
 ;; but the underlying C symbols are unbound.  Use `noerror' so we never block
 ;; startup just because the user happens to be on a non-treesit build.
 (require 'treesit nil 'noerror)
+
 (require 'backpack-pouch)
 
 (defun backpack-treesit-available-p ()
@@ -61,6 +62,7 @@ When the running Emacs has no tree-sitter support compiled in
 \(see `backpack-treesit-available-p'), the macro expands to a
 no-op so gear files do not pollute Backpack's bookkeeping with
 languages we cannot use anyway."
+  (declare (debug (&rest symbolp)))
   `(when (backpack-treesit-available-p)
      (dolist (lang ',langs)
        (cl-pushnew lang backpack--treesit-langs))))
@@ -120,7 +122,7 @@ matches or VERSIONS is nil."
       base)))
 
 (defun backpack--treesit-recipe-to-plist (recipe)
-  "Convert a `treesit-auto-recipe' struct to a keyword plist.
+  "Convert the `treesit-auto-recipe' struct RECIPE to a keyword plist.
 Only non-nil slots are included.  The `:lang' slot is omitted because
 it is always set explicitly by `backpack-treesit-recipe!'."
   (let (result)
@@ -142,16 +144,16 @@ it is always set explicitly by `backpack-treesit-recipe!'."
   "Register a treesit-auto recipe for LANG with optional version overrides.
 
 ARGS is a plist of `make-treesit-auto-recipe' fields:
-  :ts-mode    -- the tree-sitter major mode symbol
-  :remap      -- mode(s) to remap to the ts-mode
-  :url        -- git URL of the grammar repository
-  :revision   -- branch or tag to check out (default: repository HEAD)
-  :source-dir -- subdirectory inside the repo containing the grammar src/
-  :ext        -- file extension regexp for auto-mode association
+:ts-mode    -- the tree-sitter major mode symbol
+:remap      -- mode(s) to remap to the ts-mode
+:url        -- git URL of the grammar repository
+:revision   -- branch or tag to check out (default: repository HEAD)
+:source-dir -- subdirectory inside the repo containing the grammar src/
+:ext        -- file extension regexp for auto-mode association
 
 In addition ARGS may contain:
 
-  :versions CLAUSES
+:versions CLAUSES
 
 where CLAUSES is a list of override plists.  Each override plist
 must contain a `:until-abi N' gating key: the clause matches when
@@ -180,10 +182,10 @@ to be specified.
 
 Example -- pin by ABI (any Emacs whose libtree-sitter caps at ABI 14):
 
-  (backpack-treesit-recipe! yaml
-    :url \"https://github.com/tree-sitter-grammars/tree-sitter-yaml\"
-    :versions ((:until-abi 14 :revision \"abc123lastABI14commit\")))"
-  (declare (indent 1))
+\(backpack-treesit-recipe! yaml
+:url \"https://github.com/tree-sitter-grammars/tree-sitter-yaml\"
+:versions ((:until-abi 14 :revision \"abc123lastABI14commit\")))"
+  (declare (debug (symbolp &rest sexp)) (indent 1))
   `(when (backpack-treesit-available-p)
      (backpack-treesit-langs! ,lang)
      (with-eval-after-load 'treesit-auto
@@ -271,8 +273,9 @@ E.g. for `go' on GNU/Linux this returns
                       (backpack--treesit-grammar-dir))))
 
 (defvar backpack--treesit-pending-sha nil
-  "When non-nil, a full Git commit SHA that Backpack wants to check out
-after the tree-sitter grammar repository has been cloned.
+  "A full Git commit SHA that Backpack wants to check out.
+When non-nil, it is checked out after the tree-sitter grammar
+repository has been cloned.
 
 This is bound dynamically by `backpack--install-treesit-grammars' when
 the effective recipe revision is a bare commit hash.  The companion
@@ -294,19 +297,20 @@ does not appear, ARGS is returned unchanged."
 
 (defun backpack--treesit-clone-advice (orig-fun &rest args)
   "Around advice for `treesit--call-process-signal' to handle SHA pinning.
+ORIG-FUN is called with the possibly rewritten ARGS.
 
 When `backpack--treesit-pending-sha' is non-nil and the call is a
 `git clone' invocation, this advice:
 
-  1. Strips the `-b REVISION' flag so Git clones the default branch
-     (avoiding the `git clone -b SHA' failure -- -b only accepts named
-     refs, not bare commit hashes).
-  2. Strips `--depth 1' to perform a full clone instead of a shallow
-     one.  A shallow clone only fetches the tip commit, so any earlier
-     commit (such as an older pinned SHA) would not be reachable.
-  3. After the clone succeeds, runs `git checkout SHA' in the cloned
-     working directory to pin the tree to the exact commit before the
-     grammar is compiled.
+1. Strips the `-b REVISION' flag so Git clones the default branch
+\(avoiding the `git clone -b SHA' failure -- -b only accepts named
+refs, not bare commit hashes).
+2. Strips `--depth 1' to perform a full clone instead of a shallow
+one.  A shallow clone only fetches the tip commit, so any earlier
+commit (such as an older pinned SHA) would not be reachable.
+3. After the clone succeeds, runs `git checkout SHA' in the cloned
+working directory to pin the tree to the exact commit before the
+grammar is compiled.
 
 For all other calls (compile steps, other git subcommands, or when no
 SHA is pending) the original function is called without modification."
@@ -341,7 +345,7 @@ SHA is pending) the original function is called without modification."
 ;; `backpack--treesit-pending-sha' is set, so it never interferes with
 ;; normal (non-Backpack) calls to treesit--call-process-signal.
 (with-eval-after-load 'treesit
-  (advice-add 'treesit--call-process-signal
+  (advice-add #'treesit--call-process-signal
               :around #'backpack--treesit-clone-advice))
 
 (defun backpack--treesit-commit-hash-p (revision)
@@ -383,12 +387,12 @@ Windows, mapped libraries cannot be deleted (the OS reports
 `permission-denied \"Removing old name\"'), but they can usually
 be renamed.  This function tries:
 
-  1. `delete-file' (works on GNU/Linux, macOS, and on Windows when
-     the library is not currently mapped).
-  2. Otherwise renames SO-PATH to SO-PATH + \".broken\" so that the
-     next `backpack ensure' run does not see the broken DLL as
-     up-to-date and can clean it up before any treesit operation
-     maps it (see `backpack--treesit-cleanup-broken-grammars').
+1. `delete-file' (works on GNU/Linux, macOS, and on Windows when
+the library is not currently mapped).
+2. Otherwise renames SO-PATH to SO-PATH + \".broken\" so that the
+next `backpack ensure' run does not see the broken DLL as
+up-to-date and can clean it up before any treesit operation
+maps it (see `backpack--treesit-cleanup-broken-grammars').
 
 Recoverable errors are swallowed so the caller's outer error message
 \(e.g. \"ABI version-mismatch\") is not displaced by a misleading
@@ -450,7 +454,6 @@ with a single informational message and does no work."
    (t
     (message "Backpack: Checking tree-sitter grammars for: %s"
              (mapconcat #'symbol-name backpack--treesit-langs ", "))
-
     ;; treesit-auto should already be loaded via backpack-enable-on-sync!
     (if (not (boundp 'treesit-auto-recipe-list))
         (message "Backpack: treesit-auto not available, skipping grammar installation")
@@ -485,7 +488,6 @@ with a single informational message and does no work."
           (setq treesit-extra-load-path (list grammar-dir))))
       ;; Build the source alist from treesit-auto recipes
       (let ((treesit-language-source-alist (treesit-auto--build-treesit-source-alist))
-            (treesit-auto-install t)  ; Install without prompting
             (state (backpack--treesit-read-state))
             (installed 0)
             (up-to-date 0)
@@ -639,10 +641,10 @@ with a single informational message and does no work."
                   (setq result
                         (plist-put result
                                    (cl-case k
-                                     (:revision :revision)
-                                     (:commit :commit)
-                                     (:url :url)
-                                     (otherwise k))
+                                            (:revision :revision)
+                                            (:commit :commit)
+                                            (:url :url)
+                                            (otherwise k))
                                    v))))))
           result)))))
 
@@ -659,12 +661,12 @@ non-existent grammar."
            (propertize (lambda (str) (propertize str 'face 'font-lock-type-face))))
       (if (not lang)
           (message "No tree-sitter language in current buffer")
-	(let ((abi (when (fboundp 'treesit-language-abi-version)
+        (let ((abi (when (fboundp 'treesit-language-abi-version)
                      (treesit-language-abi-version lang)))
               (lib-max (when (fboundp 'treesit-library-abi-version)
-			 (treesit-library-abi-version)))
+                         (treesit-library-abi-version)))
               (lib-min (when (fboundp 'treesit-library-abi-version)
-			 (treesit-library-abi-version t)))
+                         (treesit-library-abi-version t)))
               (path (when (fboundp 'treesit-grammar-location)
                       (treesit-grammar-location lang)))
               (commit (backpack-treesit--state-commit lang))
@@ -674,15 +676,15 @@ non-existent grammar."
             (let* ((home-dir (expand-file-name "~/"))
                    (short-path (if (and path (string-prefix-p home-dir path))
                                    (concat "~/" (substring path (length home-dir)))
-				 path))
+                                 path))
                    (abi-str (format "ABI %s" abi))
                    (lib-range (if (and lib-min lib-max)
                                   (format " (lib %s–%s)" lib-min lib-max)
-				""))
+                                ""))
                    (commit-str (if commit
                                    (format ", commit %s"
                                            (backpack-treesit--short-hash commit))
-				 "")))
+                                 "")))
               (message "%s: %s%s, %s%s"
                        (funcall propertize short-lang)
                        abi-str lib-range
@@ -690,20 +692,22 @@ non-existent grammar."
                        commit-str))))))))
 
 (defun backpack-treesit-was-asked (gear &optional minimal-emacs-version-expected)
-  "Return t if tree-sitter support was asked for editing gear GEAR."
+  "Return t if tree-sitter support was asked for editing gear GEAR.
+When MINIMAL-EMACS-VERSION-EXPECTED is non-nil, also require that Emacs
+be at least that version."
   (let* ((asked                         (eval `(gearp! :editing ,gear)))
-	 (disabled-globally-tree-sitter (gearp! :ui -treesit))
-	 (disabled-at-gear              (eval `(gearp! :editing ,gear -treesit)))
-	 (version-ok                    (or (null minimal-emacs-version-expected)
-					    (not (version< emacs-version minimal-emacs-version-expected)))))
+         (disabled-globally-tree-sitter (gearp! :ui -treesit))
+         (disabled-at-gear              (eval `(gearp! :editing ,gear -treesit)))
+         (version-ok                    (or (null minimal-emacs-version-expected)
+                                            (not (version< emacs-version minimal-emacs-version-expected)))))
     (if minimal-emacs-version-expected
-	(progn
-	  (when (and asked
-		     (not disabled-globally-tree-sitter)
-		     (not disabled-at-gear)
-		     (not version-ok))
-	    (lwarn 'backpack :warning  "cannot enable tree-sitter support for gear %s, minimal Emacs version wanted %s but got %s" gear minimal-emacs-version-expected emacs-version))
-	  (and asked version-ok))
+        (progn
+          (when (and asked
+                     (not disabled-globally-tree-sitter)
+                     (not disabled-at-gear)
+                     (not version-ok))
+            (lwarn 'backpack :warning  "cannot enable tree-sitter support for gear %s, minimal Emacs version wanted %s but got %s" gear minimal-emacs-version-expected emacs-version))
+          (and asked version-ok))
       asked)))
 
 (provide 'backpack-treesit)

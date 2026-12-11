@@ -1,6 +1,7 @@
 ;;; backpack-buffers.el --- Tests for buffer selection -*- lexical-binding: t; -*-
 
 (require 'ert)
+
 (require 'backpack-buffers)
 
 (defun backpack-test--make-buffer (name mode)
@@ -48,10 +49,9 @@
                      (list current other-mode same-mode))))
           (should (eq same-mode
                       (backpack--find-buffer-to-switch-to 'text-mode current))))
-      (mapc (lambda (buf)
-              (when (buffer-live-p buf)
-                (kill-buffer buf)))
-            (list current same-mode other-mode)))))
+      (dolist (buf (list current same-mode other-mode))
+        (when (buffer-live-p buf)
+          (kill-buffer buf))))))
 
 (ert-deftest test-backpack-skips-side-and-special-buffers ()
   "Side-origin and special buffers are skipped even when marked real."
@@ -73,10 +73,9 @@
           (should (backpack-special-buffer-p special))
           (should (eq normal
                       (backpack--find-buffer-to-switch-to 'text-mode current))))
-      (mapc (lambda (buf)
-              (when (buffer-live-p buf)
-                (kill-buffer buf)))
-            (list current side special normal)))))
+      (dolist (buf (list current side special normal))
+        (when (buffer-live-p buf)
+          (kill-buffer buf))))))
 
 (ert-deftest test-backpack-uses-scratch-when-no-user-buffer-is-eligible ()
   "The fallback is `*scratch*' when only side/special buffers remain."
@@ -96,10 +95,9 @@
           (should (eq (backpack-fallback-buffer)
                       (backpack--find-buffer-to-switch-to 'text-mode current)))
           (should (equal (buffer-name (backpack-fallback-buffer)) "*scratch*")))
-      (mapc (lambda (buf)
-              (when (buffer-live-p buf)
-                (kill-buffer buf)))
-            (list current side special)))))
+      (dolist (buf (list current side special))
+        (when (buffer-live-p buf)
+          (kill-buffer buf))))))
 
 (ert-deftest test-backpack-boring-buffer-p-matches-noise-buffers ()
   "Known noise buffers are classified as boring."

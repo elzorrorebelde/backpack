@@ -8,6 +8,7 @@
 ;;; run in plain batch Emacs.
 
 (require 'ert)
+
 (require 'cl-lib)
 
 ;;; ---------------------------------------------------------------------------
@@ -28,7 +29,7 @@
 ;;; Helper macro: reset shared state between tests
 ;;; ---------------------------------------------------------------------------
 
-(defmacro with-clean-treesit-state (&rest body)
+(defmacro backpack-test-with-clean-treesit-state (&rest body)
   "Run BODY with fresh `treesit-auto-recipe-list' and `backpack--treesit-langs'.
 
 Also pretends `backpack-treesit-available-p' returns t so that
@@ -37,7 +38,8 @@ their bodies regardless of whether the Emacs running the test
 suite was actually built with tree-sitter support.  Tests that
 specifically want to exercise the unavailable branch should
 shadow `backpack-treesit-available-p' explicitly inside BODY (see
-`with-stubbed-treesit-availability')."
+`backpack-test-with-stubbed-treesit-availability')."
+  (declare (debug t))
   `(let ((treesit-auto-recipe-list nil)
          (backpack--treesit-langs nil))
      (cl-letf (((symbol-function 'backpack-treesit-available-p)
@@ -189,7 +191,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-registers-lang ()
   "The macro implicitly registers the lang via backpack-treesit-langs!."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
      :url "https://github.com/tree-sitter/tree-sitter-go")
@@ -198,7 +200,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-registers-recipe ()
   "The macro adds a recipe to treesit-auto-recipe-list."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
      :url "https://github.com/tree-sitter/tree-sitter-go")
@@ -208,7 +210,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-base-fields ()
   "All base plist fields are forwarded to the recipe."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! markdown
      :ts-mode 'markdown-ts-mode
      :remap '(markdown-mode gfm-mode)
@@ -229,7 +231,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-no-versions-uses-base-revision ()
   "Without :versions the base :revision is used as-is."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
      :url "https://github.com/tree-sitter/tree-sitter-go"
@@ -241,7 +243,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-matching-version-overrides-revision ()
   "A matching :versions clause replaces :revision in the registered recipe."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    ;; A far-future ABI ceiling guarantees the clause always matches.
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
@@ -255,7 +257,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-non-matching-version-uses-base ()
   "A non-matching :versions clause is skipped; base :revision is used."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    ;; Any reasonable Emacs build supports ABI > 1, so this clause never matches.
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
@@ -269,7 +271,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-version-override-preserves-other-fields ()
   "A :versions override only changes the specified keys; other base fields survive."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! markdown
      :ts-mode 'markdown-ts-mode
      :url "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
@@ -320,7 +322,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
                "zfe453beacecf02c86f7736439f238f5bb8b5c9b")))
 
 (ert-deftest test-commit-hash-p-nil ()
-  "nil returns nil without error."
+  "Return nil without error for nil input."
   :tags '(backpack treesit)
   (should-not (backpack--treesit-commit-hash-p nil)))
 
@@ -331,7 +333,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-replaces-existing-recipe ()
   "Calling the macro twice for the same lang replaces the first recipe."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
      :url "https://github.com/tree-sitter/tree-sitter-go"
@@ -349,7 +351,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-replaces-default-recipe ()
   "A backpack-treesit-recipe! call removes the treesit-auto default for that lang."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    ;; Simulate a pre-existing default recipe (as treesit-auto would provide).
    (push (make-treesit-auto-recipe
           :lang 'go
@@ -370,7 +372,7 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-backpack-treesit-recipe!-does-not-affect-other-langs ()
   "Replacing a recipe for one lang does not disturb recipes for other langs."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
+  (backpack-test-with-clean-treesit-state
    (backpack-treesit-recipe! go
      :ts-mode 'go-ts-mode
      :url "https://github.com/tree-sitter/tree-sitter-go"
@@ -392,9 +394,9 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 ;;; backpack-treesit-available-p -- detection and graceful no-ops
 ;;; ---------------------------------------------------------------------------
 
-(defmacro with-stubbed-treesit-availability (available-p &rest body)
+(defmacro backpack-test-with-stubbed-treesit-availability (available-p &rest body)
   "Run BODY pretending `backpack-treesit-available-p' returns AVAILABLE-P."
-  (declare (indent 1))
+  (declare (debug (form &rest form)) (indent 1))
   `(cl-letf (((symbol-function 'backpack-treesit-available-p)
               (lambda () ,available-p)))
      ,@body))
@@ -402,16 +404,16 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-treesit-langs-noop-when-unavailable ()
   "`backpack-treesit-langs!' must not register langs on a non-treesit Emacs."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
-   (with-stubbed-treesit-availability nil
+  (backpack-test-with-clean-treesit-state
+   (backpack-test-with-stubbed-treesit-availability nil
      (backpack-treesit-langs! python json yaml)
      (should (null backpack--treesit-langs)))))
 
 (ert-deftest test-treesit-langs-registers-when-available ()
   "`backpack-treesit-langs!' must register langs when treesit is available."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
-   (with-stubbed-treesit-availability t
+  (backpack-test-with-clean-treesit-state
+   (backpack-test-with-stubbed-treesit-availability t
      (backpack-treesit-langs! python json)
      (should (memq 'python backpack--treesit-langs))
      (should (memq 'json   backpack--treesit-langs)))))
@@ -419,8 +421,8 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 (ert-deftest test-treesit-recipe-noop-when-unavailable ()
   "`backpack-treesit-recipe!' must not register a recipe or lang on a non-treesit Emacs."
   :tags '(backpack treesit)
-  (with-clean-treesit-state
-   (with-stubbed-treesit-availability nil
+  (backpack-test-with-clean-treesit-state
+   (backpack-test-with-stubbed-treesit-availability nil
      (backpack-treesit-recipe! go
        :ts-mode 'go-ts-mode
        :url "https://github.com/tree-sitter/tree-sitter-go"
@@ -464,14 +466,14 @@ shadow `backpack-treesit-available-p' explicitly inside BODY (see
 ;;; backpack--treesit-clone-advice  (unit test via call interception)
 ;;; ---------------------------------------------------------------------------
 
-(defconst test--sha "aabbccdd1122aabbccdd1122aabbccdd1122aabb"
+(defconst backpack-test--sha "aabbccdd1122aabbccdd1122aabbccdd1122aabb"
   "A well-formed 40-char hex SHA used in clone-advice tests.")
 
-(defmacro with-clone-advice-stubs (sha &rest body)
+(defmacro backpack-test-with-clone-advice-stubs (sha &rest body)
   "Run BODY with `backpack--treesit-pending-sha' bound to SHA.
 `treesit--call-process-signal' is stubbed to record all calls into
 the lexical variable CALLS (a list, most-recent-first)."
-  (declare (indent 1))
+  (declare (debug (form &rest form)) (indent 1))
   `(let ((calls nil)
          (backpack--treesit-pending-sha ,sha))
      (cl-letf (((symbol-function 'treesit--call-process-signal)
@@ -482,13 +484,13 @@ the lexical variable CALLS (a list, most-recent-first)."
 (ert-deftest test-clone-advice-strips-b-and-depth-when-sha-pending ()
   "When SHA pending the advice removes -b AND --depth from clone args."
   :tags '(backpack treesit)
-  (let ((calls (with-clone-advice-stubs test--sha
+  (let ((calls (backpack-test-with-clone-advice-stubs backpack-test--sha
                  (backpack--treesit-clone-advice
                   (lambda (&rest a) (push a calls))
                   "git" nil t nil
                   "clone" "https://example.com/repo"
                   "--depth" "1" "--quiet"
-                  "-b" test--sha "/tmp/workdir"))))
+                  "-b" backpack-test--sha "/tmp/workdir"))))
     ;; The clone call (second in the list, i.e. first chronologically)
     (let ((clone-call (car (last calls 2))))
       (should-not (member "-b"      clone-call))
@@ -497,7 +499,7 @@ the lexical variable CALLS (a list, most-recent-first)."
     ;; The checkout call (first in list = last chronologically)
     (let ((checkout-call (car calls)))
       (should (member "checkout" checkout-call))
-      (should (member test--sha  checkout-call)))))
+      (should (member backpack-test--sha  checkout-call)))))
 
 (ert-deftest test-clone-advice-passthrough-when-no-sha-pending ()
   "When no SHA is pending the advice passes args through unchanged."

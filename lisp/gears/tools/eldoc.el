@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf eldoc
   :doc "Originally Emacs Lisp Documentation, now it offers documentation lookup for all major modes"
   :unless (gearp! :tools -eldoc)
@@ -30,10 +31,8 @@ Use C-, to toggle the hover childframe on/off."
        (slot . 0)
        (window-parameters . ((no-other-window . t)
                              (no-delete-other-windows . t))))))
-
   (add-to-list 'display-buffer-alist
                '("\\*eldoc\\*" backpack--display-eldoc-side-window))
-
   (defun backpack/eldoc-box-toggle ()
     "Toggle eldoc-box hover display at point.
 First call hides the childframe and disables automatic display.
@@ -43,13 +42,10 @@ Second call re-enables it."
         (eldoc-box-hover-at-point-mode -1)
       (when (display-graphic-p)
         (eldoc-box-hover-at-point-mode +1))))
-
   (defvar-local backpack--eldoc-box-was-on nil
     "Whether eldoc-box-hover-at-point-mode was active before C-h . toggled it off.")
-
   (defvar-local backpack--eldoc-display-functions-saved nil
     "Original value of `eldoc-display-functions' saved before C-h . suppresses echo area.")
-
   (define-advice eldoc-doc-buffer (:around (fn &rest args) toggle-box)
     (if current-prefix-arg
         (progn

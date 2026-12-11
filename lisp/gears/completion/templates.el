@@ -1,5 +1,9 @@
 ;; -*- lexical-binding: t; -*-
 
+(defun backpack--tempel-eglot-capf-h ()
+  "Put `tempel-complete' first in the local capf chain of Eglot buffers."
+  (add-hook 'completion-at-point-functions #'tempel-complete -10 t))
+
 (leaf tempel
   :doc "Template expansion system — lightweight snippet engine.
 Define templates in a single file (`tempel-file') with a simple
@@ -18,6 +22,4 @@ indentation-based syntax.  Integrates with corfu via `tempel-complete'."
   ;; For eglot-managed buffers: re-assert tempel priority AFTER eglot has
   ;; set up its buffer-local capf.  Depth -10 guarantees tempel runs before
   ;; eglot-completion-at-point (which is appended with no depth).
-  (add-hook 'eglot-managed-mode-hook
-            (lambda ()
-              (add-hook 'completion-at-point-functions #'tempel-complete -10 t))))
+  (add-hook 'eglot-managed-mode-hook #'backpack--tempel-eglot-capf-h))

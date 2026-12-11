@@ -1,4 +1,6 @@
+;;; -*- lexical-binding: t; -*-
 (require 'ert)
+
 (require 'backpack-pouch)
 
 (ert-deftest test-gear! ()
@@ -12,7 +14,6 @@
   :tags '(backpack)
   (gear!
    theme)
-
   (should-error (gearp! :ui theme)))
 
 (ert-deftest test-gearp!-throw-error-two-pouches ()
@@ -20,7 +21,6 @@
   (gear!
    :ui
    :defaults)
-
   (should-error (gearp! :ui theme)))
 
 (ert-deftest test-gearp!-find-ui-theme ()
@@ -28,7 +28,6 @@
     (gear!
      :ui
      theme)
-
     (should (gearp! :ui theme)))
 
 (ert-deftest test-gearp!-find-ui-theme-with-flag ()
@@ -36,7 +35,6 @@
   (gear!
    :ui
    (theme doom-one))
-
   (should (gearp! :ui theme doom-one)))
 
 (ert-deftest test-gearp!-cant-find-module ()
@@ -44,12 +42,11 @@
   (gear!
    :ui
    theme)
-
   (should-not (gearp! :ui not-included)))
 
 (ert-deftest test-gearp!-query-absent-pouch-multi-pouch ()
-  "gearp! should return nil (not error) when querying a pouch
-that does not exist in gear!, even with multiple pouches present."
+  "Querying an absent pouch with gearp! returns nil instead of erroring.
+This holds even with multiple pouches present in gear!."
   :tags '(backpack)
   (gear!
    :editing
@@ -60,8 +57,8 @@ that does not exist in gear!, even with multiple pouches present."
   (should-not (gearp! :ui theme)))
 
 (ert-deftest test-gearp!-query-absent-gear-across-pouches ()
-  "gearp! should return nil when the gear is not in any pouch,
-without erroring on pouch transitions."
+  "Querying a gear that is in no pouch makes gearp! return nil.
+It does not error on pouch transitions."
   :tags '(backpack)
   (gear!
    :editing
@@ -71,7 +68,7 @@ without erroring on pouch transitions."
   (should-not (gearp! :editing python)))
 
 (ert-deftest test-gearp!-flag-query-across-pouches ()
-  "gearp! with a flag should work correctly across multiple pouches."
+  "Check a flag with gearp! across multiple pouches."
   :tags '(backpack)
   (gear!
    :config
@@ -82,7 +79,7 @@ without erroring on pouch transitions."
   (should-not (gearp! :ui -treesit)))
 
 (ert-deftest test-gearp!-reset-across-pouches ()
-  "gearp! should not carry over module matches from a previous pouch."
+  "Ensure gearp! does not carry over module matches from a previous pouch."
   :tags '(backpack)
   (gear!
    :ui
@@ -97,7 +94,6 @@ without erroring on pouch transitions."
   (gear!
    :ui
    (theme doom-one)
-
    (should (< (benchmark-run 10000 (gearp! :ui theme)) 0.1))))
 
 (ert-deftest test-backpack--extract-gear-form-with-gear ()

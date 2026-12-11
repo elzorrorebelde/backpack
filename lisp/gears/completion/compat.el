@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf compat
   :doc "forward-compatibility library required by marginalia, consult, corfu, cape,
 embark, orderless, nerd-icons-completion, jinx and others; always installed"

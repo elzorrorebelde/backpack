@@ -38,31 +38,42 @@
 ;; Copy the consistency imposed by Doom Emacs
 (when (bound-and-true-p module-file-suffix)
   (push 'dynamic-modules features))
+
 (when (fboundp #'json-parse-string)
   (push 'jansson features))
+
 (when (string-match-p "HARFBUZZ" system-configuration-features)
   (push 'harfbuzz features))
 
 ;; don't bother with native compilation if it's not functional
 (when (and (featurep 'native-compile)
-	   (not (native-comp-available-p)))
+           (not (native-comp-available-p)))
   (delq 'native-compile features))
 
 ;; don't worry the user about obsolete macros
 (put 'if-let 'byte-obsolete-info nil)
+
 (put 'when-let 'byte-obsolete-info nil)
 
 ;; backpack standard library
 (add-to-list 'load-path (expand-file-name "base-packages/leaf.el" user-emacs-directory))
+
 (add-to-list 'load-path (expand-file-name "base-packages/leaf-keywords.el" user-emacs-directory))
+
 (add-to-list 'load-path (file-name-directory load-file-name))
 
 (require 'leaf)
+
 (require 'leaf-keywords)
+
 (require 'backpack-platform)
+
 (require 'backpack-pouch)
+
 (require 'backpack-email-utils)
+
 (require 'backpack-inventory)
+
 (require 'backpack-treesit)
 
 (define-key help-map (kbd "I") #'backpack-inventory)
@@ -73,6 +84,7 @@
 ;; :doctor defines binaries to check on the user's system
 ;; :fonts check what if the fonts needed by a package are installed
 (plist-put leaf-keywords :doctor '`(,@leaf--body))
+
 (plist-put leaf-keywords :fonts '`(,@leaf--body))
 
 ;; alias :ensure to :elpaca
@@ -131,8 +143,8 @@ No-op unless `backpack-startup-profile' is loaded and active."
 
 (defvar backpack-user-dir
   (let ((from-env (getenv-internal "BACKPACK_USER_DIR"))
-	(in-xdg-config (expand-file-name "backpack/" (getenv-internal "XDG_CONFIG_HOME")))
-	(in-user-home "~/.backpack.d/"))
+        (in-xdg-config (expand-file-name "backpack/" (getenv-internal "XDG_CONFIG_HOME")))
+        (in-user-home "~/.backpack.d/"))
     (cond
      (from-env from-env)
      ((file-exists-p in-user-home) in-user-home)
@@ -143,7 +155,7 @@ Either ~/.config/backpack or ~/.backpack.d/.  Can be overridden
 by the BACKPACK_USER_DIR environment variable.")
 
 (defvar backpack-cache-dir (expand-file-name ".cache/" backpack-emacs-dir)
-  "Location for local storage")
+  "Location for local storage.")
 
 (defvar backpack-data-dir
   (expand-file-name "etc" backpack-cache-dir)
@@ -183,13 +195,17 @@ Each entry maps a package symbol to a plist with :old-ref and :ref.")
   "File recording the Emacs version that built the installed packages.
 Byte and native compilation artifacts are tied to the building Emacs,
 so `backpack ensure' forces a rebuild when the recorded version differs
-from `emacs-version'.")
+from the variable `emacs-version'.")
 
 ;; These modules depend on directory variables defined above
 (require 'backpack-defaults)
+
 (require 'backpack-buffers)
+
 (require 'backpack-sync)
+
 (backpack--register-native-module-leaf-keyword)
+
 (require 'backpack-gc)
 
 (backpack--profile-mark "backpack-core")
@@ -215,25 +231,21 @@ from `emacs-version'.")
       (let ((file-name-handler-alist (if args-left old-value file-name-handler-alist)))
         (funcall fn args-left)))
     (add-hook 'emacs-startup-hook
-	      (defun backpack--reset-file-handler-alist-h ()
-		(set-default-toplevel-value
-		 'file-name-handler-alist
-		 (delete-dups (append file-name-handler-alist old-value))))
-	      100))
-
+              (defun backpack--reset-file-handler-alist-h ()
+                (set-default-toplevel-value
+                 'file-name-handler-alist
+                 (delete-dups (append file-name-handler-alist old-value))))
+              100))
   (unless noninteractive
     (setq frame-inhibit-implied-resize t)
-
     (setq initial-major-mode 'fundamental-mode
           initial-scratch-message nil)
-
     (unless initial-window-system
       (define-advice tty-run-terminal-initialization (:override (&rest _) defer)
-	(advice-remove #'tty-run-terminal-initialization #'tty-run-terminal-initialization@defer)
-	(add-hook 'window-setup-hook
-		  (apply-partially #'tty-run-terminal-initialization
-				   (selected-frame) nil t))))
-
+        (advice-remove #'tty-run-terminal-initialization #'tty-run-terminal-initialization@defer)
+        (add-hook 'window-setup-hook
+                  (apply-partially #'tty-run-terminal-initialization
+                                   (selected-frame) nil t))))
     (unless init-file-debug
       (put 'mode-line-format 'initial-value (default-toplevel-value 'mode-line-format))
       (setq-default mode-line-format nil)
@@ -250,17 +262,14 @@ from `emacs-version'.")
                       inhibit-message nil)
         (remove-hook 'post-command-hook #'backpack--reset-inhibited-vars-h))
       (add-hook 'post-command-hook #'backpack--reset-inhibited-vars-h -100))
-
     (put 'site-run-file 'initial-value site-run-file)
     (setq site-run-file nil)
-
     (define-advice startup--load-user-init-file (:around (fn &rest args) undo-hacks 95)
       "Undo Doom's startup optimizations to prep for the user's session."
       (unwind-protect (apply fn args)
-	(setq-default inhibit-message nil)
-	(unless (default-toplevel-value 'mode-line-format)
-	  (setq-default mode-line-format (get 'mode-line-format 'initial-value)))))
-
+        (setq-default inhibit-message nil)
+        (unless (default-toplevel-value 'mode-line-format)
+          (setq-default mode-line-format (get 'mode-line-format 'initial-value)))))
     (unless backpack--system-macos-p
       (setq command-line-ns-option-alist nil))
     (unless (memq initial-window-system '(x pgtk))
@@ -298,6 +307,18 @@ safely add functions to this hook during their elpaca body evaluation,
 since the hook has not yet run at that point.  Use this hook for setup
 code that requires packages to be fully loaded and configured.")
 
+(defvar backpack--user-init-forms nil
+  "Forms from the user's init file, evaluated after package activation.")
+
+(defun backpack--eval-user-init-forms-h ()
+  "Evaluate the user's init forms registered by `backpack-start'."
+  (dolist (form backpack--user-init-forms)
+    (backpack--profile-eval form)))
+
+(defun backpack--daemon-exit-message-h ()
+  "Announce in the messages buffer that a daemon session is exiting."
+  (message "Killing Emacs. ¡Adiós!"))
+
 (defun backpack-start (&optional interactive?)
   "Start the Backpack session.
 When INTERACTIVE? is non-nil, we're in a normal interactive Emacs session.
@@ -306,87 +327,71 @@ The behavior depends on `backpack-mode':
 - In `sync' mode: install/build packages without activation"
   (when (daemonp)
     (message "Starting in daemon mode...")
-    (add-hook 'kill-emacs-hook
-	      (lambda ()
-		(message "Killing Emacs. ¡Adiós!"))
-	      100))
-
+    (add-hook 'kill-emacs-hook #'backpack--daemon-exit-message-h 100))
   ;; Ensure required directories exist
   (with-file-modes 448
-    (mapc (lambda (dir)
-	    (make-directory dir t))
-	  (list backpack-cache-dir
-		backpack-nonessential-dir
-		backpack-state-dir
-		backpack-data-dir
-		backpack-tree-sitter-installation-dir)))
-
+    (dolist (dir (list backpack-cache-dir
+                       backpack-nonessential-dir
+                       backpack-state-dir
+                       backpack-data-dir
+                       backpack-tree-sitter-installation-dir))
+      (make-directory dir t)))
   (backpack--profile-mark "start-directories")
-
-  (if interactive?
-      (progn
-	;; Configure appropriate hook based on mode
-	(cond
-	 ((backpack-normal-mode-p)
-	  ;; Normal mode: activate packages after init
-	  (add-hook 'backpack-after-init-hook #'backpack--activate-packages))
-	 ((backpack-sync-mode-p)
-	  ;; Sync mode: build packages (without activation)
-	  (add-hook 'backpack-after-init-hook #'backpack--sync-packages)))
-
-	;; last hook to run in Emacs' startup process.
-	(advice-add #'command-line-1 :after #'backpack-finalize)
-
-	(backpack--profile-mark "start-mode")
-
-	;; load user's private configuration
-	(let ((init-file (expand-file-name "init.el" backpack-user-dir)))
-	  (if (file-exists-p init-file)
-              (pcase-let ((`(,gear-form . ,rest-forms)
-                           (backpack--extract-gear-form init-file)))
-                (backpack--profile-mark "user-config-read")
-                ;; Evaluate the gear! declaration first so backpack--gear
-                ;; is populated before gears load
-                (when gear-form
-                  (eval gear-form))
-                (backpack--profile-mark "gear-declaration")
-                ;; Load gears -- their defaults are set based on backpack--gear
-                (backpack-load-gear-files)
-                (backpack--profile-mark "gear-files")
-                ;; Defer user customizations until AFTER package activation
-                ;; (backpack-user-after-init-hook runs after
-                ;; backpack-after-init-hook, which activates packages via
-                ;; elpaca).  This lets setq/with-eval-after-load in init.el
-                ;; override defaults that gears set in deferred leaf bodies
-                ;; (:custom/:setq/:config), which only run at activation.
-                ;; NOTE: package declarations (leaf ... :ensure) belong in
-                ;; ~/.backpack.d/packages.el (loaded before activation).
-                (add-hook 'backpack-user-after-init-hook
-                          (lambda ()
-                            (dolist (form rest-forms)
-                              (backpack--profile-eval form))))
-                (backpack--profile-mark "user-forms-registered"))
-            ;; No init file: load gears with empty configuration
+  (when interactive?
+    ;; Configure appropriate hook based on mode
+    (cond
+     ((backpack-normal-mode-p)
+      ;; Normal mode: activate packages after init
+      (add-hook 'backpack-after-init-hook #'backpack--activate-packages))
+     ((backpack-sync-mode-p)
+      ;; Sync mode: build packages (without activation)
+      (add-hook 'backpack-after-init-hook #'backpack--sync-packages)))
+    ;; last hook to run in Emacs' startup process.
+    (advice-add #'command-line-1 :after #'backpack-finalize)
+    (backpack--profile-mark "start-mode")
+    ;; load user's private configuration
+    (let ((init-file (expand-file-name "init.el" backpack-user-dir)))
+      (if (file-exists-p init-file)
+          (pcase-let ((`(,gear-form . ,rest-forms)
+                       (backpack--extract-gear-form init-file)))
+            (backpack--profile-mark "user-config-read")
+            ;; Evaluate the gear! declaration first so backpack--gear
+            ;; is populated before gears load
+            (when gear-form
+              (eval gear-form))
+            (backpack--profile-mark "gear-declaration")
+            ;; Load gears -- their defaults are set based on backpack--gear
             (backpack-load-gear-files)
-            (backpack--profile-mark "gear-files")))
-	;; load custom file
-	(load custom-file t)
-	(backpack--profile-mark "custom-file"))
-    (progn ;; CLI/batch mode
-      nil))
-
+            (backpack--profile-mark "gear-files")
+            ;; Defer user customizations until AFTER package activation
+            ;; (backpack-user-after-init-hook runs after
+            ;; backpack-after-init-hook, which activates packages via
+            ;; elpaca).  This lets setq/with-eval-after-load in init.el
+            ;; override defaults that gears set in deferred leaf bodies
+            ;; (:custom/:setq/:config), which only run at activation.
+            ;; NOTE: package declarations (leaf ... :ensure) belong in
+            ;; ~/.backpack.d/packages.el (loaded before activation).
+            (setq backpack--user-init-forms rest-forms)
+            (add-hook 'backpack-user-after-init-hook
+                      #'backpack--eval-user-init-forms-h)
+            (backpack--profile-mark "user-forms-registered"))
+        ;; No init file: load gears with empty configuration
+        (backpack-load-gear-files)
+        (backpack--profile-mark "gear-files")))
+    ;; load custom file
+    (load custom-file t)
+    (backpack--profile-mark "custom-file"))
   ;; load site files
   (let ((site-loader
-	 (lambda ()
-	   (unless site-run-file
-	     (when-let* ((site-file (get 'site-run-file 'initial-value)))
-	       (let ((inhibit-startup-screen inhibit-startup-screen))
-		 (setq site-run-file site-file)
-		 (load site-file t)))))))
-
+         (lambda ()
+           (unless site-run-file
+             (when-let* ((site-file (get 'site-run-file 'initial-value)))
+               (let ((inhibit-startup-screen inhibit-startup-screen))
+                 (setq site-run-file site-file)
+                 (load site-file t)))))))
     (if interactive?
-	(define-advice startup--load-user-init-file (:before (&rest _) load-site-files 100)
-	  (funcall site-loader))
+        (define-advice startup--load-user-init-file (:before (&rest _) load-site-files 100)
+          (funcall site-loader))
       (funcall site-loader)))
   (backpack--profile-mark "backpack-start-done")
   t)
@@ -395,21 +400,17 @@ The behavior depends on `backpack-mode':
   "After the startup process finalizes."
   (backpack--profile-mark "finalize")
   (setq backpack-init-time (float-time (time-subtract (current-time) before-init-time)))
-
   ;; Run backpack hooks which will trigger package processing
   (run-hooks 'backpack-after-init-hook)
   (backpack--profile-mark "package-activation")
-
   ;; Run user-facing hook after packages are fully activated and configured.
   ;; Packages can add functions to this hook during their elpaca body
   ;; evaluation (which happens inside backpack-after-init-hook), and
   ;; those functions will run here, after all packages are ready.
   (run-hooks 'backpack-user-after-init-hook)
   (backpack--profile-mark "user-after-init")
-
   (when (eq (default-value 'gc-cons-threshold) most-positive-fixnum)
     (setq-default gc-cons-threshold (* 16 1024 1024)))
-
   (backpack--profile-mark "finalize-done")
   (when (backpack-normal-mode-p)
     (message "Backpack initialized in %.2fs" backpack-init-time))

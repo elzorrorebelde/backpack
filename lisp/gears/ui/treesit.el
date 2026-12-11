@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Mark treesit-auto for activation in sync mode (needed for grammar
 ;; installation).  This must come BEFORE the leaf declaration so the
 ;; package is registered before elpaca processes the queue.  We also

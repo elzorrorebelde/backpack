@@ -19,6 +19,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+
 (require 'backpack-bench-harness)
 
 ;; Declare Windows-only dynamic variables as special so `let'-binding them
@@ -105,21 +106,20 @@
 
 On non-Windows hosts, the let-bindings still take effect but have no
 observable impact; the C-level code simply does not consult them."
-  (declare (indent 2))
+  (declare (debug t) (indent 2))
   `(let ((w32-get-true-file-attributes ,attrs-val)
          (w32-get-true-file-link-count ,link-val))
      ,@body))
 
-(defmacro backpack-bench--with-process-io (pipe-delay pipe-buf conn-type
-                                                     adaptive read-max
-                                                     &rest body)
-  "Bind Windows process IO knobs around BODY."
-  (declare (indent 5))
-  `(let ((w32-pipe-read-delay ,pipe-delay)
-         (w32-pipe-buffer-size ,pipe-buf)
-         (process-connection-type ,conn-type)
-         (process-adaptive-read-buffering ,adaptive)
-         (read-process-output-max ,read-max))
+(defmacro backpack-bench--with-process-io (settings &rest body)
+  "Bind Windows process IO knobs from the plist SETTINGS around BODY.
+SETTINGS takes :pipe-delay, :pipe-buf, :conn-type, :adaptive and :read-max."
+  (declare (debug (form &rest form)) (indent 1))
+  `(let ((w32-pipe-read-delay ,(plist-get settings :pipe-delay))
+         (w32-pipe-buffer-size ,(plist-get settings :pipe-buf))
+         (process-connection-type ,(plist-get settings :conn-type))
+         (process-adaptive-read-buffering ,(plist-get settings :adaptive))
+         (read-process-output-max ,(plist-get settings :read-max)))
      ,@body))
 
 ;; ---------------------------------------------------------------------------
@@ -203,6 +203,7 @@ B: stripped handler list, case-fold nil"
 ;; matcher) is a realistic microbench.
 
 (defun backpack-bench--match-names (case-fold)
+  "Match the random benchmark names with `case-fold-search' bound to CASE-FOLD."
   (let ((case-fold-search case-fold))
     (dolist (fn backpack-bench--random-names)
       (cl-block match
@@ -246,13 +247,13 @@ B: Windows-optimized pipe vars (0 delay, 256 KiB buf, pipes)"
   :iterations 8
   :warmup 1
   :run-a (lambda ()
-           (backpack-bench--with-process-io 50 4096 t t 4096
+           (backpack-bench--with-process-io (:pipe-delay 50 :pipe-buf 4096 :conn-type t :adaptive t :read-max 4096)
              (let ((argv (backpack-bench--platform-echo-args)))
                (dotimes (_ backpack-bench--echo-spawn-count)
                  (with-temp-buffer
                    (apply #'call-process (car argv) nil t nil (cdr argv)))))))
   :run-b (lambda ()
-           (backpack-bench--with-process-io 0 (* 256 1024) nil nil (* 1024 1024)
+           (backpack-bench--with-process-io (:pipe-delay 0 :pipe-buf (* 256 1024) :conn-type nil :adaptive nil :read-max (* 1024 1024))
              (let ((argv (backpack-bench--platform-echo-args)))
                (dotimes (_ backpack-bench--echo-spawn-count)
                  (with-temp-buffer
@@ -279,13 +280,13 @@ B: 256 KiB pipe buffer, 1 MiB read-max, adaptive buffering off"
   :warmup 1
   :setup (lambda () (backpack-bench--ensure-large-file))
   :run-a (lambda ()
-           (backpack-bench--with-process-io 50 4096 t t 4096
+           (backpack-bench--with-process-io (:pipe-delay 50 :pipe-buf 4096 :conn-type t :adaptive t :read-max 4096)
              (let ((argv (backpack-bench--platform-cat-args
                           (backpack-bench--ensure-large-file))))
                (with-temp-buffer
                  (apply #'call-process (car argv) nil t nil (cdr argv))))))
   :run-b (lambda ()
-           (backpack-bench--with-process-io 0 (* 256 1024) nil nil (* 1024 1024)
+           (backpack-bench--with-process-io (:pipe-delay 0 :pipe-buf (* 256 1024) :conn-type nil :adaptive nil :read-max (* 1024 1024))
              (let ((argv (backpack-bench--platform-cat-args
                           (backpack-bench--ensure-large-file))))
                (with-temp-buffer
@@ -320,6 +321,7 @@ B: 256 KiB pipe buffer, 1 MiB read-max, adaptive buffering off"
 
 (defun backpack-bench--run-startup (eval-form)
   "Spawn a batch child Emacs through Backpack's early-init.el.
+EVAL-FORM is the form the child evaluates after startup.
 
 The outer `backpack-bench--time' already measures wall clock, so this
 function just has to run the subprocess synchronously and ignore its

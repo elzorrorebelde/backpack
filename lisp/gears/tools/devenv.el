@@ -94,7 +94,7 @@ Search upward from DIRECTORY (default `default-directory') for
 projects take precedence over the projects containing them.
 
 Return nil when no marker is found, when a `.envrc' is found first
-(direnv owns that environment), or when the marker belongs to
+\(direnv owns that environment), or when the marker belongs to
 Backpack's own source directory.  Results are cached per directory;
 `backpack-devenv-reload' flushes the cache."
   (let* ((start (file-name-as-directory
@@ -242,14 +242,14 @@ BASE is a `process-environment' value; ENVIRONMENT is a list of
                           base))))
 
 (defun backpack-devenv--exec-path (environment)
-  "Return an `exec-path' value built from the PATH in ENVIRONMENT."
+  "Return a list for the variable `exec-path' built from the PATH in ENVIRONMENT."
   (when-let* ((path (backpack-devenv--path-value environment)))
     (split-string path (regexp-quote path-separator) t)))
 
 (defun backpack-devenv--apply (buffer root environment)
   "Apply the devenv ENVIRONMENT of ROOT to BUFFER.
 The change is buffer-local, so unrelated buffers keep their own
-`process-environment' and `exec-path'."
+`process-environment' and the variable `exec-path'."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (let* ((names (mapcar #'backpack-devenv--variable-name environment))

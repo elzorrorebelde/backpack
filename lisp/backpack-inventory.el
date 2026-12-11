@@ -6,7 +6,9 @@
 ;; Run M-x backpack-inventory to open the browser.
 
 (require 'cl-lib)
+
 (require 'wid-edit)
+
 (require 'backpack-pouch)
 
 ;;; Pouch descriptions
@@ -32,42 +34,42 @@
 
 ;;; Faces
 
-(defface backpack-inventory-pouch-face
+(defface backpack-inventory-pouch
   '((t :inherit font-lock-keyword-face :weight bold))
   "Face for pouch names in the listing."
   :group 'backpack)
 
-(defface backpack-inventory-gear-face
+(defface backpack-inventory-gear
   '((t :inherit font-lock-function-name-face))
   "Face for gear names in the listing."
   :group 'backpack)
 
-(defface backpack-inventory-enabled-face
+(defface backpack-inventory-enabled
   '((t :inherit success :weight bold))
   "Face for enabled status indicators."
   :group 'backpack)
 
-(defface backpack-inventory-disabled-face
+(defface backpack-inventory-disabled
   '((t :inherit shadow))
   "Face for disabled status indicators."
   :group 'backpack)
 
-(defface backpack-inventory-default-on-face
+(defface backpack-inventory-default-on
   '((t :inherit warning))
   "Face for default-on status indicators."
   :group 'backpack)
 
-(defface backpack-inventory-description-face
+(defface backpack-inventory-description
   '((t :inherit font-lock-comment-face))
   "Face for descriptions and secondary text."
   :group 'backpack)
 
-(defface backpack-inventory-heading-face
+(defface backpack-inventory-heading
   '((t :inherit font-lock-type-face :weight bold))
   "Face for section headings in the detail view."
   :group 'backpack)
 
-(defface backpack-inventory-back-button-face
+(defface backpack-inventory-back-button
   '((t :inherit link))
   "Face for the Go back button in the header."
   :group 'backpack)
@@ -79,7 +81,7 @@
   "Return an icon string for a pouch."
   (if (fboundp 'nerd-icons-octicon)
       (concat (nerd-icons-octicon "nf-oct-package"
-                                  :face 'backpack-inventory-pouch-face)
+                                  :face 'backpack-inventory-pouch)
               " ")
     ""))
 
@@ -87,7 +89,7 @@
   "Return an icon string for a gear."
   (if (fboundp 'nerd-icons-octicon)
       (concat (nerd-icons-octicon "nf-oct-gear"
-                                  :face 'backpack-inventory-gear-face)
+                                  :face 'backpack-inventory-gear)
               " ")
     ""))
 
@@ -95,8 +97,7 @@
 
 (defvar backpack-inventory--header-back-keymap
   (let ((map (make-sparse-keymap)))
-    (define-key map [header-line mouse-1]
-      (lambda () (interactive) (backpack-inventory-back)))
+    (define-key map [header-line mouse-1] #'backpack-inventory-back)
     map)
   "Keymap for the Go back button in the header line.")
 
@@ -114,7 +115,7 @@
            (if has-history
                (concat
                 (propertize "<- Go back"
-                            'face 'backpack-inventory-back-button-face
+                            'face 'backpack-inventory-back-button
                             'mouse-face 'highlight
                             'help-echo "Go back to previous view (l)"
                             'keymap backpack-inventory--header-back-keymap)
@@ -122,17 +123,17 @@
                   (:gears
                    (concat "   "
                            (propertize (symbol-name (cdr view))
-                                       'face 'backpack-inventory-pouch-face)))
+                                       'face 'backpack-inventory-pouch)))
                   (:gear-detail
                    (let* ((data (cdr view))
                           (pouch (plist-get data :pouch))
                           (gear (plist-get (plist-get data :data) :name)))
                      (concat "   "
                              (propertize (symbol-name pouch)
-                                         'face 'backpack-inventory-pouch-face)
+                                         'face 'backpack-inventory-pouch)
                              " "
                              (propertize (symbol-name gear)
-                                         'face 'backpack-inventory-gear-face))))
+                                         'face 'backpack-inventory-gear))))
                   (_ "")))
              (propertize "Backpack Inventory"
                          'face '(:weight bold :inherit header-line)))))
@@ -172,8 +173,8 @@ on the right occupying 40% of the frame width.
 Users can customise this to any valid display action.  For example,
 to show the inventory in the current window:
 
-  (setq backpack-inventory-display-action
-        \\='((display-buffer-same-window)))")
+\(setq backpack-inventory-display-action
+\\='((display-buffer-same-window)))")
 
 (defconst backpack-inventory--buffer-name "*backpack-inventory*"
   "Name of the inventory buffer.")
@@ -295,9 +296,9 @@ next keyword."
 Returns a list of plists with :binary, :description, and :level keys.
 
 Handles two formats:
-  Old: (\"binary\" . \"description\")         -- treated as optional
-  New: (\"binary\" . (\"description\" LEVEL))  -- LEVEL is `required',
-       `optional', or (conflicts \"other-binary\")"
+Old: (\"binary\" . \"description\")         -- treated as optional
+New: (\"binary\" . (\"description\" LEVEL))  -- LEVEL is `required',
+`optional', or (conflicts \"other-binary\")"
   (let ((values (backpack-inventory--extract-leaf-keyword props :doctor)))
     (cl-loop for entry in values
              when (consp entry)
@@ -328,9 +329,9 @@ Returns a list of (FONT-NAME . DESCRIPTION) pairs."
 Returns a list of plists with :name, :ref, and :repo keys.
 
 Handles all `:ensure' syntax variants:
-  (PKG :ref \"HASH\")
-  (PKG :host github :repo \"OWNER/REPO\" :ref \"HASH\")
-  (PKG :ref \"HASH\" :host github :repo \"OWNER/REPO\")"
+\(PKG :ref \"HASH\")
+\(PKG :host github :repo \"OWNER/REPO\" :ref \"HASH\")
+\(PKG :ref \"HASH\" :host github :repo \"OWNER/REPO\")"
   (let ((values (backpack-inventory--extract-leaf-keyword props :ensure)))
     (cl-loop for entry in values
              when (and (listp entry) (symbolp (car entry)))
@@ -347,9 +348,9 @@ Handles all `:ensure' syntax variants:
   "Extract :bind entries from leaf PROPS.
 Returns a list of plists with :key, :command, and :keymap keys.
 Handles three shapes:
-  (\"KEY\" . COMMAND)                  -- global binding
-  (:keymap-name (\"KEY\" . CMD) ...)   -- mode-specific bindings
-  ([remap OLD] . NEW)                -- remap binding"
+\(\"KEY\" . COMMAND)                  -- global binding
+\(:keymap-name (\"KEY\" . CMD) ...)   -- mode-specific bindings
+\([remap OLD] . NEW)                -- remap binding"
   (let ((values (backpack-inventory--extract-leaf-keyword props :bind))
         result)
     (dolist (entry values)
@@ -412,7 +413,7 @@ Skips dotted pairs and other non-proper lists."
             (when (and (symbolp map) (stringp key))
               (push (list :key key
                           :command (if (and (consp cmd)
-                                           (memq (car cmd) '(function quote)))
+                                            (memq (car cmd) '(function quote)))
                                        (cadr cmd)
                                      cmd)
                           :keymap map)
@@ -434,7 +435,7 @@ Skips dotted pairs and other non-proper lists."
                 (when key
                   (push (list :key key
                               :command (if (and (consp cmd)
-                                               (memq (car cmd) '(function quote)))
+                                                (memq (car cmd) '(function quote)))
                                            (cadr cmd)
                                          cmd)
                               :keymap map)
@@ -478,7 +479,7 @@ Returns a list of plists with :variable, :value, and :source keys."
     (nreverse result)))
 
 (defun backpack-inventory--merge-bindings (list-a list-b)
-  "Merge two binding lists, deduplicating by key + keymap.
+  "Merge the binding lists LIST-A and LIST-B, deduplicating by key + keymap.
 Each entry is a plist with :key, :command, and :keymap keys."
   (cl-remove-duplicates
    (append list-a list-b)
@@ -486,7 +487,7 @@ Each entry is a plist with :key, :command, and :keymap keys."
    :test #'equal))
 
 (defun backpack-inventory--merge-variables (list-a list-b)
-  "Merge two variable lists, deduplicating by variable + source.
+  "Merge the variable lists LIST-A and LIST-B, deduplicating by variable + source.
 Each entry is a plist with :variable, :value, and :source keys."
   (cl-remove-duplicates
    (append list-a list-b)
@@ -500,23 +501,19 @@ Returns a list of gearp-info entries: ((POUCH GEAR FLAG) ...)."
    ;; Direct gearp! call
    ((backpack-inventory--gearp-call-p form)
     (list (backpack-inventory--extract-gearp-info form)))
-
    ;; (not (gearp! ...))
    ((and (listp form) (eq (car form) 'not)
          (backpack-inventory--gearp-call-p (cadr form)))
     (list (backpack-inventory--extract-gearp-info (cadr form))))
-
    ;; (and ...) or (or ...)
    ((and (listp form) (memq (car form) '(and or)))
     (cl-mapcan #'backpack-inventory--analyze-gate (cdr form)))
-
    ;; gear-with-any-flagp!
    ((backpack-inventory--gear-with-any-flagp-call-p form)
     (let ((pouch (nth 1 form))
           (gear  (nth 2 form))
           (flags (cddr (cdr form))))
       (mapcar (lambda (f) (list pouch gear f)) flags)))
-
    (t nil)))
 
 (defun backpack-inventory--flag-default-on-p (flag-symbol)
@@ -535,7 +532,6 @@ Returns non-nil for default-on gears."
          (backpack-inventory--gearp-call-p form))
     (let ((gear (nth 2 form)))
       (backpack-inventory--flag-default-on-p gear)))
-
    ;; :unless (or (gearp! :pouch -gear) ...) => default-on
    ((and (eq context :unless)
          (listp form) (eq (car form) 'or))
@@ -544,7 +540,6 @@ Returns non-nil for default-on gears."
                (and (backpack-inventory--gearp-call-p branch)
                     (backpack-inventory--flag-default-on-p (nth 2 branch))))
              (cdr form)))
-
    (t nil)))
 
 (defun backpack-inventory--proper-list-p (form)
@@ -563,11 +558,9 @@ based on the surrounding when/unless/not context."
    ((not (consp form)) nil)
    ((not (backpack-inventory--proper-list-p form)) nil)
    ((null form) nil)
-
    ;; (gearp! ...) -- standalone, no clear context
    ((backpack-inventory--gearp-call-p form)
     (list (list :bare (backpack-inventory--extract-gearp-info form))))
-
    ;; (when (gearp! ...) ...) or (when (and/or ...) ...)
    ((and (memq (car form) '(when if)) (cdr form))
     (let ((condition (cadr form))
@@ -575,7 +568,6 @@ based on the surrounding when/unless/not context."
       (append
        (backpack-inventory--collect-gearp-from-condition condition :when)
        (cl-mapcan #'backpack-inventory--collect-gearp-calls body))))
-
    ;; (unless (gearp! ...) ...)
    ((and (eq (car form) 'unless) (cdr form))
     (let ((condition (cadr form))
@@ -583,7 +575,6 @@ based on the surrounding when/unless/not context."
       (append
        (backpack-inventory--collect-gearp-from-condition condition :unless)
        (cl-mapcan #'backpack-inventory--collect-gearp-calls body))))
-
    ;; Any other proper list -- recurse into elements
    (t
     (cl-mapcan #'backpack-inventory--collect-gearp-calls form))))
@@ -594,21 +585,17 @@ Handles (not ...) by flipping context, and (and/or ...) by recursing."
   (cond
    ((backpack-inventory--gearp-call-p condition)
     (list (list context (backpack-inventory--extract-gearp-info condition))))
-
    ((and (listp condition) (eq (car condition) 'not) (cadr condition))
     (let ((flipped (if (eq context :when) :unless :when)))
       (backpack-inventory--collect-gearp-from-condition (cadr condition) flipped)))
-
    ((and (listp condition) (memq (car condition) '(and or)))
     (cl-mapcan (lambda (sub) (backpack-inventory--collect-gearp-from-condition sub context))
                (cdr condition)))
-
    ((backpack-inventory--gear-with-any-flagp-call-p condition)
     (let ((pouch (nth 1 condition))
           (gear  (nth 2 condition))
           (flags (cddr (cdr condition))))
       (mapcar (lambda (f) (list context (list pouch gear f))) flags)))
-
    (t nil)))
 
 (defun backpack-inventory--parse-leaf-form (form pouch-keyword)
@@ -632,7 +619,6 @@ Returns a list of gear-info plists, or nil if the form isn't relevant."
            (gate-infos (when gate-form
                          (backpack-inventory--analyze-gate gate-form)))
            results)
-
       ;; Process the :when/:unless gate to find gear/flag definitions
       (dolist (info gate-infos)
         (let ((g-pouch (nth 0 info))
@@ -656,7 +642,6 @@ Returns a list of gear-info plists, or nil if the form isn't relevant."
                             :bindings bindings
                             :variables variables)
                       results)))
-
              ;; 2-arg gearp! in :when => opt-in gear
              ;; Skip -prefixed names: those are guard checks (not (gearp! :p -gear))
              ((and (null g-flag) (eq gate-context :when)
@@ -672,7 +657,6 @@ Returns a list of gear-info plists, or nil if the form isn't relevant."
                           :bindings bindings
                           :variables variables)
                     results))
-
              ;; 3-arg gearp! => this is a flag on a gear
              (g-flag
               (let ((default-on (and (eq gate-context :unless)
@@ -689,7 +673,6 @@ Returns a list of gear-info plists, or nil if the form isn't relevant."
                             :bindings bindings
                             :variables variables)
                       results)))))))
-
       ;; Recursively scan the entire leaf body for gearp! calls that
       ;; represent flags.  This catches patterns inside :config, :init,
       ;; :hook lambdas, etc.
@@ -732,7 +715,6 @@ Returns a list of gear-info plists, or nil if the form isn't relevant."
                             :bindings nil
                             :variables nil)
                       results))))))
-
       ;; Recursively process nested leaf blocks in body sections
       (dolist (section '(:config :init :preface))
         (let ((body (backpack-inventory--extract-leaf-keyword props section)))
@@ -740,7 +722,6 @@ Returns a list of gear-info plists, or nil if the form isn't relevant."
             (when (and (listp sub-form) (eq (car sub-form) 'leaf))
               (let ((sub-results (backpack-inventory--parse-leaf-form sub-form pouch-keyword)))
                 (setq results (append results sub-results)))))))
-
       results)))
 
 (defun backpack-inventory--parse-bare-form (form pouch-keyword)
@@ -784,32 +765,32 @@ Returns a gear-info plist or nil."
     ;; Find the first leaf block in the file
     (cl-loop for form in forms
              when (and (listp form) (eq (car form) 'leaf))
-              return (let* ((props (cddr form))
-                            (doc (car (backpack-inventory--extract-leaf-keyword props :doc)))
-                            (doctors (backpack-inventory--extract-doctor-entries props))
-                            (fonts (backpack-inventory--extract-font-entries props))
-                            (packages (backpack-inventory--extract-package-entries props))
-                            (binds (append (backpack-inventory--extract-bind-entries props)
-                                           (backpack-inventory--extract-bind-keymap-entries props)
-                                           (backpack-inventory--extract-keymap-set-from-body props)))
-                            (vars (backpack-inventory--extract-variable-entries props))
-                            (unless-val (car (backpack-inventory--extract-leaf-keyword props :unless)))
-                            (when-val (car (backpack-inventory--extract-leaf-keyword props :when)))
-                            ;; Check if this is a default-on gear (has :unless)
-                            (default-on (and unless-val t))
-                            ;; No gate at all: the gear is loaded unconditionally
-                            (always-on (not (or unless-val when-val))))
-                       (list :type :gear
-                             :name (intern file-stem)
-                             :leaf-name (nth 1 form)
-                             :doc doc
-                             :default-on default-on
-                             :always-on always-on
-                             :doctors doctors
-                             :fonts fonts
-                             :packages packages
-                             :bindings binds
-                             :variables vars)))))
+             return (let* ((props (cddr form))
+                           (doc (car (backpack-inventory--extract-leaf-keyword props :doc)))
+                           (doctors (backpack-inventory--extract-doctor-entries props))
+                           (fonts (backpack-inventory--extract-font-entries props))
+                           (packages (backpack-inventory--extract-package-entries props))
+                           (binds (append (backpack-inventory--extract-bind-entries props)
+                                          (backpack-inventory--extract-bind-keymap-entries props)
+                                          (backpack-inventory--extract-keymap-set-from-body props)))
+                           (vars (backpack-inventory--extract-variable-entries props))
+                           (unless-val (car (backpack-inventory--extract-leaf-keyword props :unless)))
+                           (when-val (car (backpack-inventory--extract-leaf-keyword props :when)))
+                           ;; Check if this is a default-on gear (has :unless)
+                           (default-on (and unless-val t))
+                           ;; No gate at all: the gear is loaded unconditionally
+                           (always-on (not (or unless-val when-val))))
+                      (list :type :gear
+                            :name (intern file-stem)
+                            :leaf-name (nth 1 form)
+                            :doc doc
+                            :default-on default-on
+                            :always-on always-on
+                            :doctors doctors
+                            :fonts fonts
+                            :packages packages
+                            :bindings binds
+                            :variables vars)))))
 
 (defun backpack-inventory--parse-file (filepath pouch-keyword)
   "Parse a gear FILEPATH belonging to POUCH-KEYWORD.
@@ -825,7 +806,6 @@ Returns a list of parsed entries (gear-info and flag-info plists)."
           (when (cl-some (lambda (r) (eq (plist-get r :type) :gear)) leaf-results)
             (setq found-gear-p t))
           (setq results (append results leaf-results))))
-
        ;; Bare when/unless at top level
        ((and (listp form) (memq (car form) '(when unless)))
         (let ((bare-results (backpack-inventory--parse-bare-form form pouch-keyword)))
@@ -860,17 +840,15 @@ Returns a list of parsed entries (gear-info and flag-info plists)."
                               :bindings ks-bindings
                               :variables nil)
                         results)))))))))
-
     ;; If no gear entry was created from gearp! calls, infer one from the file
     (unless found-gear-p
       (let ((inferred (backpack-inventory--infer-gear-from-file filepath forms pouch-keyword)))
         (when inferred
           (push inferred results))))
-
     results))
 
 (defun backpack-inventory--merge-doctors (list-a list-b)
-  "Merge two doctor lists, deduplicating by binary name.
+  "Merge the doctor lists LIST-A and LIST-B, deduplicating by binary name.
 Each entry is a plist with :binary, :description, and :level keys."
   (cl-remove-duplicates
    (append list-a list-b)
@@ -878,7 +856,7 @@ Each entry is a plist with :binary, :description, and :level keys."
    :test #'string=))
 
 (defun backpack-inventory--merge-packages (list-a list-b)
-  "Merge two package lists, deduplicating by package name.
+  "Merge the package lists LIST-A and LIST-B, deduplicating by package name.
 Each entry is a plist with :name, :ref, and :repo keys."
   (cl-remove-duplicates
    (append list-a list-b)
@@ -953,7 +931,6 @@ Returns a list of gear plists."
                            :variables (copy-sequence (plist-get entry :variables))
                            :source-file source-file)
                      gears)))))
-
     ;; Second pass: attach flags to their gears
     (dolist (entry entries)
       (when (eq (plist-get entry :type) :flag)
@@ -974,7 +951,6 @@ Returns a list of gear plists."
                              :variables nil
                              :source-file source-file))
             (puthash gear-name gear gears))
-
           ;; Add flag if not already present
           (let ((existing-flags (plist-get gear :flags)))
             (unless (cl-find flag-name existing-flags
@@ -1011,7 +987,6 @@ Returns a list of gear plists."
                        (backpack-inventory--merge-variables
                         (plist-get gear :variables)
                         (plist-get entry :variables)))))))
-
     ;; Convert hash-table to alist
     (let (result)
       (maphash (lambda (_k v) (push v result)) gears)
@@ -1037,7 +1012,6 @@ Returns an alist of (POUCH-KEYWORD . GEARS-LIST)."
           (let* ((entries (backpack-inventory--parse-file filepath pouch-kw))
                  (merged (backpack-inventory--merge-gear-entries entries filepath)))
             (setq all-entries (append all-entries merged))))
-
         ;; Deduplicate gears that appear across multiple files in the same pouch.
         ;; When a gear appears from multiple files (e.g., `org` from both
         ;; org.el and haskell.el due to cross-gear references), prefer
@@ -1059,123 +1033,123 @@ Returns an alist of (POUCH-KEYWORD . GEARS-LIST)."
                        (name-str (symbol-name name))
                        (existing-matches (string= existing-file name-str))
                        (new-matches (string= new-file name-str)))
-                                     (cond
+                  (cond
                    ;; New file matches gear name but existing doesn't => replace
                    ;; but still merge data from existing into the new entry
-                    ((and new-matches (not existing-matches))
-                     (plist-put gear :flags
-                                (cl-remove-duplicates
-                                 (append (plist-get gear :flags)
-                                         (plist-get existing :flags))
-                                 :key (lambda (f) (plist-get f :name))))
-                     (plist-put gear :doctors
-                                (backpack-inventory--merge-doctors
-                                 (plist-get gear :doctors)
-                                 (plist-get existing :doctors)))
-                     (plist-put gear :fonts
-                                (cl-remove-duplicates
-                                 (append (plist-get gear :fonts)
-                                         (plist-get existing :fonts))
-                                 :key #'car :test #'string=))
-                     (plist-put gear :packages
-                                (backpack-inventory--merge-packages
-                                 (plist-get gear :packages)
-                                 (plist-get existing :packages)))
-                     (plist-put gear :bindings
-                                (backpack-inventory--merge-bindings
-                                 (plist-get gear :bindings)
-                                 (plist-get existing :bindings)))
-                     (plist-put gear :variables
-                                (backpack-inventory--merge-variables
-                                 (plist-get gear :variables)
-                                 (plist-get existing :variables)))
-                     (puthash name gear gear-table))
+                   ((and new-matches (not existing-matches))
+                    (plist-put gear :flags
+                               (cl-remove-duplicates
+                                (append (plist-get gear :flags)
+                                        (plist-get existing :flags))
+                                :key (lambda (f) (plist-get f :name))))
+                    (plist-put gear :doctors
+                               (backpack-inventory--merge-doctors
+                                (plist-get gear :doctors)
+                                (plist-get existing :doctors)))
+                    (plist-put gear :fonts
+                               (cl-remove-duplicates
+                                (append (plist-get gear :fonts)
+                                        (plist-get existing :fonts))
+                                :key #'car :test #'string=))
+                    (plist-put gear :packages
+                               (backpack-inventory--merge-packages
+                                (plist-get gear :packages)
+                                (plist-get existing :packages)))
+                    (plist-put gear :bindings
+                               (backpack-inventory--merge-bindings
+                                (plist-get gear :bindings)
+                                (plist-get existing :bindings)))
+                    (plist-put gear :variables
+                               (backpack-inventory--merge-variables
+                                (plist-get gear :variables)
+                                (plist-get existing :variables)))
+                    (puthash name gear gear-table))
                    ;; Existing matches, keep it but merge all data from new
-                    (existing-matches
-                     (plist-put existing :flags
-                                (cl-remove-duplicates
-                                 (append (plist-get existing :flags)
-                                         (plist-get gear :flags))
-                                 :key (lambda (f) (plist-get f :name))))
-                     (plist-put existing :doctors
-                                (backpack-inventory--merge-doctors
-                                 (plist-get existing :doctors)
-                                 (plist-get gear :doctors)))
-                     (plist-put existing :fonts
-                                (cl-remove-duplicates
-                                 (append (plist-get existing :fonts)
-                                         (plist-get gear :fonts))
-                                 :key #'car :test #'string=))
-                     (plist-put existing :packages
-                                (backpack-inventory--merge-packages
-                                 (plist-get existing :packages)
-                                 (plist-get gear :packages)))
-                     (plist-put existing :bindings
-                                (backpack-inventory--merge-bindings
-                                 (plist-get existing :bindings)
-                                 (plist-get gear :bindings)))
-                     (plist-put existing :variables
-                                (backpack-inventory--merge-variables
-                                 (plist-get existing :variables)
-                                 (plist-get gear :variables))))
+                   (existing-matches
+                    (plist-put existing :flags
+                               (cl-remove-duplicates
+                                (append (plist-get existing :flags)
+                                        (plist-get gear :flags))
+                                :key (lambda (f) (plist-get f :name))))
+                    (plist-put existing :doctors
+                               (backpack-inventory--merge-doctors
+                                (plist-get existing :doctors)
+                                (plist-get gear :doctors)))
+                    (plist-put existing :fonts
+                               (cl-remove-duplicates
+                                (append (plist-get existing :fonts)
+                                        (plist-get gear :fonts))
+                                :key #'car :test #'string=))
+                    (plist-put existing :packages
+                               (backpack-inventory--merge-packages
+                                (plist-get existing :packages)
+                                (plist-get gear :packages)))
+                    (plist-put existing :bindings
+                               (backpack-inventory--merge-bindings
+                                (plist-get existing :bindings)
+                                (plist-get gear :bindings)))
+                    (plist-put existing :variables
+                               (backpack-inventory--merge-variables
+                                (plist-get existing :variables)
+                                (plist-get gear :variables))))
                    ;; Neither matches -- prefer the one with more info
-                    ((and (plist-get gear :doc)
-                          (not (plist-get existing :doc)))
-                     (plist-put gear :flags
-                                (cl-remove-duplicates
-                                 (append (plist-get gear :flags)
-                                         (plist-get existing :flags))
-                                 :key (lambda (f) (plist-get f :name))))
-                     (plist-put gear :doctors
-                                (backpack-inventory--merge-doctors
-                                 (plist-get gear :doctors)
-                                 (plist-get existing :doctors)))
-                     (plist-put gear :fonts
-                                (cl-remove-duplicates
-                                 (append (plist-get gear :fonts)
-                                         (plist-get existing :fonts))
-                                 :key #'car :test #'string=))
-                     (plist-put gear :packages
-                                (backpack-inventory--merge-packages
-                                 (plist-get gear :packages)
-                                 (plist-get existing :packages)))
-                     (plist-put gear :bindings
-                                (backpack-inventory--merge-bindings
-                                 (plist-get gear :bindings)
-                                 (plist-get existing :bindings)))
-                     (plist-put gear :variables
-                                (backpack-inventory--merge-variables
-                                 (plist-get gear :variables)
-                                 (plist-get existing :variables)))
-                     (puthash name gear gear-table))
+                   ((and (plist-get gear :doc)
+                         (not (plist-get existing :doc)))
+                    (plist-put gear :flags
+                               (cl-remove-duplicates
+                                (append (plist-get gear :flags)
+                                        (plist-get existing :flags))
+                                :key (lambda (f) (plist-get f :name))))
+                    (plist-put gear :doctors
+                               (backpack-inventory--merge-doctors
+                                (plist-get gear :doctors)
+                                (plist-get existing :doctors)))
+                    (plist-put gear :fonts
+                               (cl-remove-duplicates
+                                (append (plist-get gear :fonts)
+                                        (plist-get existing :fonts))
+                                :key #'car :test #'string=))
+                    (plist-put gear :packages
+                               (backpack-inventory--merge-packages
+                                (plist-get gear :packages)
+                                (plist-get existing :packages)))
+                    (plist-put gear :bindings
+                               (backpack-inventory--merge-bindings
+                                (plist-get gear :bindings)
+                                (plist-get existing :bindings)))
+                    (plist-put gear :variables
+                               (backpack-inventory--merge-variables
+                                (plist-get gear :variables)
+                                (plist-get existing :variables)))
+                    (puthash name gear gear-table))
                    ;; Otherwise keep existing, merge all data
-                    (t
-                     (plist-put existing :flags
-                                (cl-remove-duplicates
-                                 (append (plist-get existing :flags)
-                                         (plist-get gear :flags))
-                                 :key (lambda (f) (plist-get f :name))))
-                     (plist-put existing :doctors
-                                (backpack-inventory--merge-doctors
-                                 (plist-get existing :doctors)
-                                 (plist-get gear :doctors)))
-                     (plist-put existing :fonts
-                                (cl-remove-duplicates
-                                 (append (plist-get existing :fonts)
-                                         (plist-get gear :fonts))
-                                 :key #'car :test #'string=))
-                     (plist-put existing :packages
-                                (backpack-inventory--merge-packages
-                                 (plist-get existing :packages)
-                                 (plist-get gear :packages)))
-                     (plist-put existing :bindings
-                                (backpack-inventory--merge-bindings
-                                 (plist-get existing :bindings)
-                                 (plist-get gear :bindings)))
-                     (plist-put existing :variables
-                                (backpack-inventory--merge-variables
-                                 (plist-get existing :variables)
-                                 (plist-get gear :variables)))))))))
+                   (t
+                    (plist-put existing :flags
+                               (cl-remove-duplicates
+                                (append (plist-get existing :flags)
+                                        (plist-get gear :flags))
+                                :key (lambda (f) (plist-get f :name))))
+                    (plist-put existing :doctors
+                               (backpack-inventory--merge-doctors
+                                (plist-get existing :doctors)
+                                (plist-get gear :doctors)))
+                    (plist-put existing :fonts
+                               (cl-remove-duplicates
+                                (append (plist-get existing :fonts)
+                                        (plist-get gear :fonts))
+                                :key #'car :test #'string=))
+                    (plist-put existing :packages
+                               (backpack-inventory--merge-packages
+                                (plist-get existing :packages)
+                                (plist-get gear :packages)))
+                    (plist-put existing :bindings
+                               (backpack-inventory--merge-bindings
+                                (plist-get existing :bindings)
+                                (plist-get gear :bindings)))
+                    (plist-put existing :variables
+                               (backpack-inventory--merge-variables
+                                (plist-get existing :variables)
+                                (plist-get gear :variables)))))))))
           ;; Collect and sort
           (let (deduped)
             (maphash (lambda (_k v) (push v deduped)) gear-table)
@@ -1263,11 +1237,11 @@ For opt-out flags, the description explains how to disable the feature."
 (defun backpack-inventory--status-string (status)
   "Return a display string for STATUS keyword, with tooltip."
   (pcase status
-    (:enabled    (propertize "[*]" 'face 'backpack-inventory-enabled-face
+    (:enabled    (propertize "[*]" 'face 'backpack-inventory-enabled
                              'help-echo "Enabled: active in your configuration"))
-    (:disabled   (propertize "[ ]" 'face 'backpack-inventory-disabled-face
+    (:disabled   (propertize "[ ]" 'face 'backpack-inventory-disabled
                              'help-echo "Disabled: add to your gear! declaration to enable"))
-    (:default-on (propertize "[D]" 'face 'backpack-inventory-default-on-face
+    (:default-on (propertize "[D]" 'face 'backpack-inventory-default-on
                              'help-echo "On by default: active unless explicitly disabled"))))
 
 ;;; Pouch listing renderer (top-level view)
@@ -1278,7 +1252,6 @@ For opt-out flags, the description explains how to disable the feature."
         (inhibit-read-only t))
     (erase-buffer)
     (insert "\n")
-
     (let ((max-name-len
            (cl-reduce #'max registry
                       :key (lambda (entry)
@@ -1294,15 +1267,15 @@ For opt-out flags, the description explains how to disable the feature."
                (count-str (format "%d %s" gear-count
                                   (if (= gear-count 1) "gear" "gears")))
                (icon (backpack-inventory--pouch-icon))
-               (highlight-face '(:inherit backpack-inventory-pouch-face :inverse-video t))
+               (highlight-face '(:inherit backpack-inventory-pouch :inverse-video t))
                (line-start (point)))
           (insert "  ")
           (let ((highlight-start (point)))
             (insert icon
-                    (propertize name-str 'face 'backpack-inventory-pouch-face))
+                    (propertize name-str 'face 'backpack-inventory-pouch))
             (let ((highlight-end (point)))
               (insert padding
-                      (propertize count-str 'face 'backpack-inventory-description-face))
+                      (propertize count-str 'face 'backpack-inventory-description))
               (when desc
                 (insert "  " desc))
               (insert "\n")
@@ -1322,11 +1295,9 @@ For opt-out flags, the description explains how to disable the feature."
          (inhibit-read-only t))
     (erase-buffer)
     (insert "\n")
-
     (let ((desc (alist-get pouch-keyword backpack-inventory--pouch-descriptions)))
       (when desc
         (insert "  " desc "\n\n")))
-
     (if (null gears)
         (insert "  (no gears found)\n")
       (let ((max-name-len
@@ -1341,12 +1312,12 @@ For opt-out flags, the description explains how to disable the feature."
                  (name-str (symbol-name name))
                  (padding (make-string (- max-name-len (length name-str) -1) ?\s))
                  (icon (backpack-inventory--gear-icon))
-                 (highlight-face '(:inherit backpack-inventory-gear-face :inverse-video t))
+                 (highlight-face '(:inherit backpack-inventory-gear :inverse-video t))
                  (line-start (point)))
             (insert "  " status-str " ")
             (let ((highlight-start (point)))
               (insert icon
-                      (propertize name-str 'face 'backpack-inventory-gear-face))
+                      (propertize name-str 'face 'backpack-inventory-gear))
               (let ((highlight-end (point)))
                 (insert padding)
                 (when doc
@@ -1393,7 +1364,6 @@ prefix key shown on the right."
       ;; Reverse the binding lists within each group
       (dolist (group keymap-groups)
         (setcdr group (nreverse (cdr group))))
-
       ;; Compute max key width for alignment
       (let ((all-regular (append global-bindings
                                  (cl-mapcan (lambda (g) (copy-sequence (cdr g)))
@@ -1403,10 +1373,8 @@ prefix key shown on the right."
           (let ((klen (length (format "%s" (plist-get b :key)))))
             (when (> klen max-key-len) (setq max-key-len klen))))
         (setq max-key-len (max max-key-len 8))
-
         ;; Section heading
-        (insert "\n  " (propertize "Keybindings:" 'face 'backpack-inventory-heading-face) "\n")
-
+        (insert "\n  " (propertize "Keybindings:" 'face 'backpack-inventory-heading) "\n")
         ;; Global bindings
         (dolist (b global-bindings)
           (let* ((key (format "%s" (plist-get b :key)))
@@ -1418,13 +1386,12 @@ prefix key shown on the right."
                     padding
                     (propertize cmd-str 'face 'font-lock-function-name-face)
                     "\n")))
-
         ;; Named keymap groups
         (dolist (group keymap-groups)
           (let ((km-name (symbol-name (car group)))
                 (group-bindings (cdr group)))
             (insert "\n  " (propertize (concat km-name ":")
-                                       'face 'backpack-inventory-heading-face)
+                                       'face 'backpack-inventory-heading)
                     "\n")
             (dolist (b group-bindings)
               (let* ((key (format "%s" (plist-get b :key)))
@@ -1436,13 +1403,12 @@ prefix key shown on the right."
                         padding
                         (propertize cmd-str 'face 'font-lock-function-name-face)
                         "\n")))))
-
         ;; Keymap prefixes (:bind-keymap)
         (dolist (bp keymap-prefixes)
           (let ((km-name (symbol-name (plist-get bp :keymap)))
                 (key (plist-get bp :key)))
             (insert "\n  " (propertize (concat km-name ":")
-                                       'face 'backpack-inventory-heading-face)
+                                       'face 'backpack-inventory-heading)
                     "  "
                     (propertize key 'face 'font-lock-constant-face)
                     "\n")))))))
@@ -1484,13 +1450,11 @@ Customize-style textarea appearance)."
       ;; Reverse binding lists within each group
       (dolist (group groups)
         (setcdr group (nreverse (cdr group))))
-
-      (insert "\n  " (propertize "Variables:" 'face 'backpack-inventory-heading-face) "\n")
-
+      (insert "\n  " (propertize "Variables:" 'face 'backpack-inventory-heading) "\n")
       (dolist (src group-order)
         (let ((group-vars (cdr (assq src groups))))
           (insert "\n  " (propertize (symbol-name src)
-                                     'face 'backpack-inventory-heading-face)
+                                     'face 'backpack-inventory-heading)
                   "\n")
           (dolist (v group-vars)
             (let* ((var-name (symbol-name (plist-get v :variable)))
@@ -1523,33 +1487,31 @@ POUCH-KEYWORD and GEAR-NAME are used for status checks."
           (push flag builtin-flags))))
     (setq builtin-flags (nreverse builtin-flags))
     (setq doom-flags (nreverse doom-flags))
-
     (when builtin-flags
       (insert "\n  " (propertize (format "Builtin themes (%d):" (length builtin-flags))
-                                 'face 'backpack-inventory-heading-face)
+                                 'face 'backpack-inventory-heading)
               "\n")
       (let ((names (mapcar (lambda (f)
                              (let* ((status (backpack-inventory--flag-status
-                                            pouch-keyword gear-name f))
+                                             pouch-keyword gear-name f))
                                     (name (symbol-name (plist-get f :name)))
                                     (face (if (eq status :enabled)
-                                              'backpack-inventory-enabled-face
-                                            'backpack-inventory-disabled-face)))
+                                              'backpack-inventory-enabled
+                                            'backpack-inventory-disabled)))
                                (propertize name 'face face)))
                            builtin-flags)))
         (insert "    " (string-join names ", ") "\n")))
-
     (when doom-flags
       (insert "\n  " (propertize (format "Doom themes (%d):" (length doom-flags))
-                                 'face 'backpack-inventory-heading-face)
+                                 'face 'backpack-inventory-heading)
               "\n")
       (let ((names (mapcar (lambda (f)
                              (let* ((status (backpack-inventory--flag-status
-                                            pouch-keyword gear-name f))
+                                             pouch-keyword gear-name f))
                                     (name (symbol-name (plist-get f :name)))
                                     (face (if (eq status :enabled)
-                                              'backpack-inventory-enabled-face
-                                            'backpack-inventory-disabled-face)))
+                                              'backpack-inventory-enabled
+                                            'backpack-inventory-disabled)))
                                (propertize name 'face face)))
                            doom-flags)))
         ;; Wrap at ~70 chars
@@ -1593,30 +1555,26 @@ DOC-ENTRY is a plist with :binary, :description, and :level."
          (inhibit-read-only t))
     (erase-buffer)
     (insert "\n")
-
     ;; Description
     (when doc
       (insert "  " doc "\n\n"))
-
     ;; Status
-    (insert "  " (propertize "Status: " 'face 'backpack-inventory-heading-face)
+    (insert "  " (propertize "Status: " 'face 'backpack-inventory-heading)
             (pcase status
-              (:enabled    (propertize "enabled" 'face 'backpack-inventory-enabled-face))
-              (:disabled   (propertize "disabled" 'face 'backpack-inventory-disabled-face))
-              (:default-on (propertize "on by default" 'face 'backpack-inventory-default-on-face)))
+              (:enabled    (propertize "enabled" 'face 'backpack-inventory-enabled))
+              (:disabled   (propertize "disabled" 'face 'backpack-inventory-disabled))
+              (:default-on (propertize "on by default" 'face 'backpack-inventory-default-on)))
             "\n")
-
     ;; Source file (relative path)
     (when source-file
       (let ((rel-path (file-relative-name source-file
                                           (expand-file-name ".." backpack-core-dir))))
-        (insert "  " (propertize "Source: " 'face 'backpack-inventory-heading-face)
+        (insert "  " (propertize "Source: " 'face 'backpack-inventory-heading)
                 (propertize rel-path 'face 'font-lock-string-face)
                 "\n")))
-
     ;; Flags
     (when flags
-      (insert "\n  " (propertize "Flags:" 'face 'backpack-inventory-heading-face) "\n")
+      (insert "\n  " (propertize "Flags:" 'face 'backpack-inventory-heading) "\n")
       (if (backpack-inventory--theme-flags-p pouch-keyword name)
           (backpack-inventory--render-theme-flags flags pouch-keyword name)
         (dolist (flag flags)
@@ -1632,13 +1590,10 @@ DOC-ENTRY is a plist with :binary, :description, and :level."
             (when flag-desc
               (insert "  " flag-desc))
             (insert "\n")))))
-
     ;; Keybindings
     (backpack-inventory--render-bindings bindings)
-
     ;; Variables
     (backpack-inventory--render-variables variables)
-
     ;; External tools
     (when doctors
       (let* ((required (cl-remove-if-not
@@ -1658,32 +1613,30 @@ DOC-ENTRY is a plist with :binary, :description, and :level."
         (if all-optional
             ;; Simple case: all optional, use generic header
             (progn
-              (insert "\n  " (propertize "External tools:" 'face 'backpack-inventory-heading-face) "\n")
+              (insert "\n  " (propertize "External tools:" 'face 'backpack-inventory-heading) "\n")
               (dolist (doc-entry optional)
                 (backpack-inventory--insert-doctor-entry doc-entry)))
           ;; Grouped display
           (when required
-            (insert "\n  " (propertize "Required tools:" 'face 'backpack-inventory-heading-face) "\n")
+            (insert "\n  " (propertize "Required tools:" 'face 'backpack-inventory-heading) "\n")
             (dolist (doc-entry required)
               (backpack-inventory--insert-doctor-entry doc-entry)))
           (when optional
-            (insert "\n  " (propertize "Optional tools:" 'face 'backpack-inventory-heading-face) "\n")
+            (insert "\n  " (propertize "Optional tools:" 'face 'backpack-inventory-heading) "\n")
             (dolist (doc-entry optional)
               (backpack-inventory--insert-doctor-entry doc-entry)))
           (when conflicts
-            (insert "\n  " (propertize "Conflicting tools:" 'face 'backpack-inventory-heading-face) "\n")
+            (insert "\n  " (propertize "Conflicting tools:" 'face 'backpack-inventory-heading) "\n")
             (dolist (doc-entry conflicts)
               (backpack-inventory--insert-doctor-entry doc-entry))))))
-
     ;; Fonts
     (when fonts
-      (insert "\n  " (propertize "Required fonts:" 'face 'backpack-inventory-heading-face) "\n")
+      (insert "\n  " (propertize "Required fonts:" 'face 'backpack-inventory-heading) "\n")
       (dolist (font-entry fonts)
         (insert "  " (propertize (car font-entry) 'face 'font-lock-constant-face)
                 "  " (cdr font-entry) "\n")))
-
     ;; Example gear! snippet
-    (insert "\n  " (propertize "Example:" 'face 'backpack-inventory-heading-face) "\n")
+    (insert "\n  " (propertize "Example:" 'face 'backpack-inventory-heading) "\n")
     (let* ((opt-in-flags (cl-remove-if
                           (lambda (f)
                             (backpack-inventory--flag-default-on-p
@@ -1705,10 +1658,9 @@ DOC-ENTRY is a plist with :binary, :description, and :level."
                    'face 'font-lock-doc-face))
         (insert (propertize (format "      %s)\n" (symbol-name name))
                             'face 'font-lock-doc-face))))
-
     ;; Packages
     (when packages
-      (insert "\n  " (propertize "Packages:" 'face 'backpack-inventory-heading-face) "\n")
+      (insert "\n  " (propertize "Packages:" 'face 'backpack-inventory-heading) "\n")
       (let ((max-name-len
              (cl-reduce #'max packages
                         :key (lambda (p) (length (symbol-name (plist-get p :name))))

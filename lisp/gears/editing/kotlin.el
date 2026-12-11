@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'kotlin "30.1")
   (backpack-treesit-recipe! kotlin

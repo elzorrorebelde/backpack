@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf rst
   :doc "like markdown but the kind that lectures you about proper structure"
   :tag "builtin"

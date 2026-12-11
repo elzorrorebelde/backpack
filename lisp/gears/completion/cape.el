@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf cape
   :doc "completion-at-point extensions: dabbrev, file, keyword, etc.
 Enriches Corfu with additional completion backends."

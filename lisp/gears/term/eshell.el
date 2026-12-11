@@ -2,6 +2,11 @@
 
 ;; -- Toggle & project helpers --
 
+;; Declared special: the `let' bindings below must be dynamic so that
+;; eshell and eat pick up the requested buffer name.
+(defvar eshell-buffer-name)
+(defvar eat-buffer-name)
+
 (defun backpack/eshell-toggle ()
   "Toggle an eshell buffer in a bottom side window.
 If an eshell window is visible, delete it.  Otherwise open one."
@@ -92,6 +97,15 @@ Prefers powershell when active, then vterm, then eat, then eshell."
 
 ;; -- Main leaf block: eshell (builtin) --
 
+(defun backpack--eshell-setup-h ()
+  "Use UTF-8 for eshell buffers and close the window when killed."
+  (set-buffer-file-coding-system 'utf-8-unix)
+  (add-hook 'kill-buffer-hook #'backpack--delete-buffer-window-h nil t))
+
+(defun backpack--eat-setup-h ()
+  "Close the window when an eat buffer is killed."
+  (add-hook 'kill-buffer-hook #'backpack--delete-buffer-window-h nil t))
+
 (leaf eshell
   :doc "The Emacs shell -- a shell written entirely in Emacs Lisp"
   :when (gearp! :term eshell)
@@ -108,14 +122,7 @@ Prefers powershell when active, then vterm, then eat, then eshell."
   (eshell-destroy-buffer-when-process-dies . t)
   :config
   ;; Ensure UTF-8 for sub-processes launched from eshell
-  (add-hook 'eshell-mode-hook
-            (lambda ()
-              (set-buffer-file-coding-system 'utf-8-unix)
-              (add-hook 'kill-buffer-hook
-                        (lambda ()
-                          (when-let* ((win (get-buffer-window)))
-                            (delete-window win)))
-                        nil t))))
+  (add-hook 'eshell-mode-hook #'backpack--eshell-setup-h))
 
 ;; -- eat integration (default-on flag; opt-out with -eat) --
 
@@ -205,15 +212,5 @@ Rewrite eat's POSIX-only bootstrap command when bash is available."
   (eat-eshell-mode +1)
   ;; Also let eat handle "visual" commands (less, htop, etc.)
   (eat-eshell-visual-command-mode +1)
-  (add-hook 'eat-exit-hook
-            (lambda (_process)
-              (when-let* ((win (get-buffer-window)))
-                (delete-window win))))
-  (add-hook 'eat-mode-hook
-            (lambda ()
-              ;; Close window when buffer is manually killed
-              (add-hook 'kill-buffer-hook
-                        (lambda ()
-                          (when-let* ((win (get-buffer-window)))
-                            (delete-window win)))
-                        nil t))))
+  (add-hook 'eat-exit-hook #'backpack--delete-buffer-window-h)
+  (add-hook 'eat-mode-hook #'backpack--eat-setup-h))

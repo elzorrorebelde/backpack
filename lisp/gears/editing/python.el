@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'python)
   (backpack-treesit-recipe! python
@@ -26,24 +27,23 @@
   ((python-mode-hook python-ts-mode-hook) . eglot-ensure)
   :config
   (add-to-list 'eglot-server-programs
-	       `(python-mode . ,(eglot-alternatives
-				 '("pylsp"
-				   "pyls"
-				   ("basedpyright-langserver" "--stdio")
-				   ("pyright-langserver" "--stdio")
-				   ("pyrefly" "lsp")
-				   "jedi-language-server"
-				   ("ruff" "server")))))
-
+               `(python-mode . ,(eglot-alternatives
+                                 '("pylsp"
+                                   "pyls"
+                                   ("basedpyright-langserver" "--stdio")
+                                   ("pyright-langserver" "--stdio")
+                                   ("pyrefly" "lsp")
+                                   "jedi-language-server"
+                                   ("ruff" "server")))))
   (add-to-list 'eglot-server-programs
-	       `(python-ts-mode . ,(eglot-alternatives
-				    '("pylsp"
-				      "pyls"
-				      ("basedpyright-langserver" "--stdio")
-				      ("pyright-langserver" "--stdio")
-				      ("pyrefly" "lsp")
-				      "jedi-language-server"
-				      ("ruff" "server")))))
+               `(python-ts-mode . ,(eglot-alternatives
+                                    '("pylsp"
+                                      "pyls"
+                                      ("basedpyright-langserver" "--stdio")
+                                      ("pyright-langserver" "--stdio")
+                                      ("pyrefly" "lsp")
+                                      "jedi-language-server"
+                                      ("ruff" "server")))))
   :doctor
   ("pylsp" . "python implementation of the Language Server Protocol")
   ("pyls"  . "an implementation of the Language Server Protocol for Python")

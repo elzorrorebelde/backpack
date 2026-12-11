@@ -33,6 +33,7 @@
 ;;; Code:
 
 (require 'backpack-pouch)
+
 (require 'backpack-sync)
 
 (defvar backpack--gc-mode nil
@@ -169,17 +170,12 @@ Returns a list of orphaned package names."
 If DRY-RUN is non-nil, only report what would be deleted without deleting."
   (setq backpack--queued-packages nil)
   (setq backpack--gc-mode t)
-
   (let ((init-file (expand-file-name "init.el" backpack-user-dir)))
     (when (file-exists-p init-file)
       (load init-file t)))
-
   (backpack-load-gear-files)
-
   (setq backpack--gc-mode nil)
-
   (cl-pushnew 'elpaca backpack--queued-packages)
-
   (let ((orphaned (backpack--find-orphaned-packages)))
     (if (null orphaned)
         (message "Backpack GC: No orphaned packages found. Nothing to clean up.")
@@ -190,7 +186,6 @@ If DRY-RUN is non-nil, only report what would be deleted without deleting."
             (setq total-size (+ total-size
                                 (backpack--calculate-directory-size build-dir)
                                 (backpack--calculate-directory-size repo-dir)))))
-
         (message "")
         (message "Backpack GC: Found %d orphaned package(s):" (length orphaned))
         (dolist (pkg orphaned)
@@ -198,7 +193,6 @@ If DRY-RUN is non-nil, only report what would be deleted without deleting."
         (message "")
         (message "Total space to be freed: %s" (backpack--format-size total-size))
         (message "")
-
         (if dry-run
             (message "Backpack GC: Dry run - no packages were deleted.")
           (backpack--gc-delete-orphaned-packages orphaned)

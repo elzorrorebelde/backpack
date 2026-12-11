@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf emacs-lisp
   :when (gearp! :editing emacs-lisp)
   :doc "the language you swore you'd never learn, and now you can't stop"
@@ -5,7 +6,6 @@
   ((emacs-lisp-mode-hook lisp-mode-hook lisp-data-mode-hook) .
    (lambda ()
      (toggle-truncate-lines +1)
-
      (unless (gearp! :editing emacs-lisp -display-line-numbers)
        (display-line-numbers-mode +1)))))
 

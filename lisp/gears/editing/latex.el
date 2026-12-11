@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf auctex
   :doc "for documents that look beautiful but whose source makes you weep"
   :when (gearp! :editing latex)

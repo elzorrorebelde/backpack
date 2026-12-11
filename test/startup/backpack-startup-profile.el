@@ -11,7 +11,9 @@
 ;;; Code:
 
 (require 'ert)
+
 (require 'cl-lib)
+
 (require 'backpack-startup-profile)
 
 (defun backpack-test--profile-env (name value)
@@ -125,7 +127,7 @@ This helper is used with `unwind-protect' by the tests."
         (backpack-startup-profile--errors 0)
         (backpack-startup-profile--error-messages nil))
     (cl-letf (((symbol-function 'backpack-startup-profile--push)
-               (lambda (&rest _) (error "deliberate profiler bug"))))
+               (lambda (&rest _) (error "Deliberate profiler bug"))))
       (should (eq :ok (backpack-startup-profile--load-advice
                        (lambda (&rest _) :ok) "dummy-file"))))
     (should (> backpack-startup-profile--errors 0))))

@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf embark
   :doc "contextual actions on minibuffer candidates and beyond.
 Enables embark-act, embark-act-all, embark-become, embark-export,
@@ -21,13 +22,13 @@ Credit: keybindings and indicator setup adapted from chiply/.zetta.d"
   (embark-confirm-act-all . nil)
   :config
   (setq embark-indicators
-	'(embark-verbose-indicator
-	  embark-highlight-indicator
-	  embark-minimal-indicator)))
+        '(embark-verbose-indicator
+          embark-highlight-indicator
+          embark-minimal-indicator)))
 
 (leaf embark-consult
   :doc "integration between embark and consult"
   :when (and (gearp! :completion embark)
-	     (not (gearp! :completion -consult)))
+             (not (gearp! :completion -consult)))
   :ensure nil ;; ships with embark
   :after (embark consult))

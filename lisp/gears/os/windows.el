@@ -11,7 +11,6 @@ typically dominates startup and `backpack ensure' time more than every
 Lisp-level setting in this gear combined."
   :leaf-defer nil
   :config
-
   ;; ─── Process / subprocess ───
   ;; Windows CreateProcess + pipe IPC is slow.
   ;; w32-pipe-read-delay default > 0 is for ancient DOS programs.
@@ -36,7 +35,6 @@ Lisp-level setting in this gear combined."
   ;; See: https://lists.defectivebydesign.org/archive/html/emacs-diffs/2022-12/msg00541.html
   (when (boundp 'w32-disable-abort-dialog)
     (setq w32-disable-abort-dialog t))
-
   ;; ─── File I/O ───
   ;; NTFS stat is 5-10× slower; skip owner/mode lookups for local
   ;; files.  The 'local value preserves accurate attributes for
@@ -52,7 +50,6 @@ Lisp-level setting in this gear combined."
   ;; See: https://www.gnu.org/software/emacs/manual/html_node/elisp/File-Locks.html
   (unless (gearp! :os windows lockfiles)
     (setq create-lockfiles nil))
-
   ;; ─── Display / rendering ───
   ;; Windows font rendering (Uniscribe/DirectWrite) is expensive;
   ;; don't let GC compact font caches and force re-rasterization
@@ -79,16 +76,13 @@ Lisp-level setting in this gear combined."
   ;; See: https://200ok.ch/posts/2020-09-29_comprehensive_guide_on_handling_long_lines_in_emacs.html
   (when (fboundp 'global-so-long-mode)
     (global-so-long-mode 1))
-
   ;; ─── Native compilation ───
   ;; Windows I/O is slower; defer async compilation to reduce contention
   (when (boundp 'native-comp-defer-time)
     (setq native-comp-defer-time 1.0))
-
   ;; ─── Network ───
   ;; Reuse TLS connections — avoid repeated CryptoAPI handshake overhead
   (setq url-http-attempt-keepalives t)
-
   ;; ─── Shell auto-detection ───
   ;; Prefer bash (Git for Windows / MSYS2) if available;
   ;; fall back to cmdproxy.exe (bundled with Emacs)
@@ -113,7 +107,6 @@ All sets are guarded with `boundp' so an unexpectedly-stripped build
 cannot signal a void-variable error during gear initialization."
   :leaf-defer nil
   :config
-
   ;; ─── Display / rendering ───
   ;; Use the native GDI+ image decoder instead of the bundled libpng /
   ;; libjpeg / libtiff path: faster, fewer DLL dependencies, and no
@@ -130,7 +123,6 @@ cannot signal a void-variable error during gear initialization."
   ;; legacy fallback is slower and renders some scripts incorrectly.
   (when (boundp 'w32-disable-new-uniscribe-apis)
     (setq w32-disable-new-uniscribe-apis nil))
-
   ;; ─── Process / subprocess ───
   ;; Adaptive read buffering throttles output from chatty subprocesses
   ;; (compilers, LSP servers).  On Windows the heuristic interacts

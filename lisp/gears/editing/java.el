@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear.
 ;; doxygen is an auxiliary grammar that provides Javadoc highlighting
 ;; inside java-ts-mode buffers.  It does not define its own major mode.

@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf cool-motions
   :unless (gearp! :tools -cool-motions)
   :doc "Smart motions: C-a cycles between first non-whitespace character and beginning of line"
@@ -5,8 +6,8 @@
   :preface
   (defun backpack-move-beginning-of-line ()
     "Move point to the first non-whitespace character on the line.
-     If point is already there, move to column 0. If point is at column 0,
-     move back to the first non-whitespace character."
+If point is already there, move to column 0.  If point is at column 0,
+move back to the first non-whitespace character."
     (interactive "^")
     (let ((orig-point (point))
           (first-non-ws

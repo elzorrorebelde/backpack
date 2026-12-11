@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (leaf puni
   :doc "structured editing for all languages (paredit-like).
 Soft-delete, slurp/barf, wrap/splice, raise — works with any

@@ -1,12 +1,20 @@
+;;; -*- lexical-binding: t; -*-
+(defun backpack--org-line-numbers-h ()
+  "Show line numbers in Org buffers when the gear enables them."
+  (when (gearp! :editing org display-line-numbers)
+    (display-line-numbers-mode)))
+
+(defun backpack--org-line-spacing-h ()
+  "Use a compact line spacing in Org buffers."
+  (setq line-spacing 0.2))
+
 (leaf org
   :doc "your life in plain text -- notes, todos, spreadsheets, and accidentally a whole operating system"
   :when (gearp! :editing org)
   :mode "\\.org\\'"
   :ensure (org :ref "3ddb8ad25f4422db4e4b95b32b933228062cfd13" :host github :repo "emacs-straight/org-mode")
   :hook
-  (org-mode-hook . (lambda ()
-		     (when (gearp! :editing org display-line-numbers)
-		       (display-line-numbers-mode))))
+  (org-mode-hook . backpack--org-line-numbers-h)
   (org-mode-hook . visual-line-mode)
   :custom
   (org-startup-with-latex-preview . t)
@@ -36,22 +44,22 @@
   :unless (gearp! :editing org -modern)
   :ensure (org-modern :ref "5cf5879b0c46218cacbfbd68ac78aa84d1a3abf2" :host github :repo "minad/org-modern")
   :custom
-  (org-adapt-indentation		.	t)
-  (org-agenda-tags-column		.	0)
-  (org-auto-align-tags			.	nil)
-  (org-catch-invisible-edits		.	'show-and-error)
-  (org-edit-src-content-indentation	.	0)
-  (org-ellipsis				.	"…")
-  (org-hide-emphasis-markers		.	t)
-  (org-insert-heading-respect-content	.	t)
-  (org-pretty-entities			.	t)
-  (org-special-ctrl-a/e			.	t)
-  (org-src-fontify-natively		.	t)
-  (org-src-tab-acts-natively		.	t)
-  (org-tags-column			.	0)
+  (org-adapt-indentation                .       t)
+  (org-agenda-tags-column               .       0)
+  (org-auto-align-tags                  .       nil)
+  (org-catch-invisible-edits            .       'show-and-error)
+  (org-edit-src-content-indentation     .       0)
+  (org-ellipsis                         .       "…")
+  (org-hide-emphasis-markers            .       t)
+  (org-insert-heading-respect-content   .       t)
+  (org-pretty-entities                  .       t)
+  (org-special-ctrl-a/e                 .       t)
+  (org-src-fontify-natively             .       t)
+  (org-src-tab-acts-natively            .       t)
+  (org-tags-column                      .       0)
   :global-minor-mode global-org-modern-mode
   :hook
-  (org-mode-hook . (lambda () (setq line-spacing 0.2)))
+  (org-mode-hook . backpack--org-line-spacing-h)
   :config
   ;; Resize Org headings
   (dolist (face '((org-level-1 . 1.25)
@@ -63,10 +71,8 @@
                   (org-level-7 . 1.2)
                   (org-level-8 . 1.2)))
     (set-face-attribute (car face) nil :weight 'bold :height (cdr face)))
-
   ;; increase the size of LaTeX-previews
   (plist-put org-format-latex-options :scale 2)
-
   ;; Make the document title a bit bigger
   (set-face-attribute 'org-document-title nil   :weight 'bold :height 1.6)
   (set-face-attribute 'org-block nil            :foreground 'unspecified :inherit 'fixed-pitch :height 0.85)
@@ -95,25 +101,23 @@
   ("C-c n j" . org-roam-dailies-capture-today)
   :preface
   (defun backpack--org-roam-check-directory ()
-    "Return t if `org-roam-directory' has a valid directory"
+    "Return t if `org-roam-directory' has a valid directory."
     (and (stringp org-roam-directory)
-	 (not (string-empty-p (string-trim org-roam-directory)))
-	 (file-directory-p (expand-file-name org-roam-directory))))
+         (not (string-empty-p (string-trim org-roam-directory)))
+         (file-directory-p (expand-file-name org-roam-directory))))
   :advice
   (:around org-roam-db-autosync-mode
-	   (lambda (orig-fun arg &rest args)
-	     (if (and (or (null arg)
-			  (eq arg t)
-			  (and (numberp arg) (> arg 0)))
-		      (not (backpack--org-roam-check-directory)))
-		 (user-error "`org-roam-directory' not set or does not exist, please set it in your private configuration")
-	       (apply orig-fun arg args))))
-
+           (lambda (orig-fun arg &rest args)
+             (if (and (or (null arg)
+                          (eq arg t)
+                          (and (numberp arg) (> arg 0)))
+                      (not (backpack--org-roam-check-directory)))
+                 (user-error "`org-roam-directory' not set or does not exist, please set it in your private configuration")
+               (apply orig-fun arg args))))
   (:before org-roam-db-sync
-	   (lambda (&rest _)
-	     (if (not (backpack--org-roam-check-directory))
-		 (user-error "`org-roam-directory' not set or does not exist, please set it in your private configuration"))))
-
+           (lambda (&rest _)
+             (unless (backpack--org-roam-check-directory)
+               (user-error "`org-roam-directory' not set or does not exist, please set it in your private configuration"))))
   :hook (after-init-hook .  org-roam-db-autosync-mode))
 
 (leaf org-noter

@@ -9,7 +9,6 @@
   ;; Standard indentation is 4 spaces, but some projects use 2.
   ;; Defaulting to 2 as it's more common in modern projects.
   (setq-default qml-indent-offset 2)
-
   ;; Nested leaf for LSP support
   (leaf eglot
     :doc "Language Server Protocol support for qml-mode"

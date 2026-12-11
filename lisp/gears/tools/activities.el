@@ -24,12 +24,10 @@
   ;; Respect opt-out flag for kill-buffers
   (when (gearp! :tools activities -kill-buffers)
     (setq activities-kill-buffers nil))
-
   ;; Use tab-bar integration by default; opt out with the -tabs flag:
   ;;   (gear! ... :tools (activities -tabs) ...)
   (unless (gearp! :tools activities -tabs)
     (activities-tabs-mode 1))
-
   ;; Consult integration: add an "Activity Buffer" source so
   ;; `consult-buffer' (C-x b) shows activity-scoped buffers first.
   (with-eval-after-load 'consult
@@ -47,6 +45,4 @@
              (mapcar #'buffer-name
                      (cl-remove-if-not #'buffer-live-p bufs)))))
       "Consult source for buffers in the current activity.")
-    (add-to-list 'consult-buffer-sources 'backpack-consult--source-activity-buffer))
-  )
-
+    (add-to-list 'consult-buffer-sources 'backpack-consult--source-activity-buffer)))

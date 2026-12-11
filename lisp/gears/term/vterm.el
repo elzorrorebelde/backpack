@@ -1,17 +1,17 @@
 ;; -*- lexical-binding: t; -*-
 
-(defun gear--vterm-run-build-command (directory program &rest args)
+(defun backpack-gear--vterm-run-build-command (directory program &rest args)
   "Run PROGRAM with ARGS in DIRECTORY and fail with its captured output."
   (let ((result (apply #'backpack-process-call directory program args)))
     (unless (eql (plist-get result :status) 0)
-      (error "vterm %s failed (status %s)\nstdout:\n%s\nstderr:\n%s"
+      (error "Building vterm failed (status %s)\nstdout:\n%s\nstderr:\n%s"
              program
              (plist-get result :status)
              (plist-get result :stdout)
              (plist-get result :stderr)))
     result))
 
-(defun gear--compile-vterm-native-module (context)
+(defun backpack-gear--compile-vterm-native-module (context)
   "Build vterm's native module from CONTEXT during `backpack ensure'."
   (let* ((source-dir (plist-get context :source-dir))
          (build-dir (plist-get context :build-dir))
@@ -27,14 +27,14 @@
                           (stringp vterm-module-cmake-args)
                           (split-string-and-unquote vterm-module-cmake-args))))
     (when (memq system-type '(windows-nt ms-dos cygwin))
-      (error "vterm is not supported on Windows (current system: %s)" system-type))
+      (error "The vterm module is not supported on Windows (current system: %s)" system-type))
     (when (or (not (equal old-ref new-ref))
               (not (file-exists-p module-destination)))
       (make-directory cmake-build-dir t)
-      (apply #'gear--vterm-run-build-command
+      (apply #'backpack-gear--vterm-run-build-command
              cmake-build-dir "cmake"
              (append (list "-G" "Unix Makefiles") cmake-args (list "..")))
-      (gear--vterm-run-build-command cmake-build-dir "make")
+      (backpack-gear--vterm-run-build-command cmake-build-dir "make")
       (copy-file module-source module-destination t)
       (message "Built vterm native module at %s" module-destination))))
 
@@ -78,11 +78,17 @@ Creates a per-project buffer named *vterm:<project>*."
 
 ;; -- Main leaf block --
 
+(defun backpack--vterm-setup-h ()
+  "Use UTF-8 for the vterm process and close the window when killed."
+  (set-process-coding-system (get-buffer-process (current-buffer))
+                             'utf-8-unix 'utf-8-unix)
+  (add-hook 'kill-buffer-hook #'backpack--delete-buffer-window-h nil t))
+
 (leaf vterm
   :doc "Fully-featured terminal emulator based on libvterm"
   :when (gearp! :term vterm)
   :ensure (vterm :ref "70921114908ebb260d6686db8cbe2445a64f90a2")
-  :native-module gear--compile-vterm-native-module
+  :native-module backpack-gear--compile-vterm-native-module
   :doctor ("cmake"   . ("needed to compile vterm's C module" required))
   :doctor ("make"    . ("needed to build vterm's C module" required))
   :doctor ("libtool" . ("needed to compile vterm's C module" required))
@@ -112,18 +118,5 @@ Creates a per-project buffer named *vterm:<project>*."
   ;;
   ;; zsh users can alternatively source the bundled helpers:
   ;;   source <path-to-emacs-backpack>/.cache/nonessentials/elpaca/builds/vterm/etc/emacs-vterm-zsh.sh
-  (add-hook 'vterm-mode-hook
-            (lambda ()
-              ;; Ensure the process uses UTF-8
-              (set-process-coding-system (get-buffer-process (current-buffer))
-                                         'utf-8-unix 'utf-8-unix)
-              ;; Close window when buffer is manually killed
-              (add-hook 'kill-buffer-hook
-                        (lambda ()
-                          (when-let* ((win (get-buffer-window)))
-                            (delete-window win)))
-                        nil t)))
-  (add-hook 'vterm-exit-functions
-            (lambda (&rest _)
-              (when-let* ((win (get-buffer-window)))
-                (delete-window win)))))
+  (add-hook 'vterm-mode-hook #'backpack--vterm-setup-h)
+  (add-hook 'vterm-exit-functions #'backpack--delete-buffer-window-h))

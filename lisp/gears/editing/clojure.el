@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'clojure "30.1")
   (backpack-treesit-recipe! clojure
@@ -13,17 +14,19 @@
     :url "https://github.com/tree-sitter/tree-sitter-regex"
     :versions ((:until-abi 14 :revision "cf769a1b4d712590eefbe613c3431e82c1cf04f7"))))
 
+(defun backpack--clojure-setup-h ()
+  "Disable line truncation and enable line numbers in Clojure buffers."
+  (toggle-truncate-lines +1)
+  (unless (gearp! :editing clojure -display-line-numbers)
+    (display-line-numbers-mode +1)))
+
 (leaf clojure-mode
   :doc "a monad is just a monoid in the category of endofunctors, what's the problem?"
   :ensure (clojure-mode :ref "3c68569738f04a22d52f1ca28f593c2ee733bf04")
   :when (gearp! :editing clojure)
   :hook
   ((clojure-mode-hook clojure-ts-mode-hook) . electric-pair-local-mode)
-  ((clojure-mode-hook clojure-ts-mode-hook) .
-   (lambda ()
-     (toggle-truncate-lines +1)
-     (unless (gearp! :editing clojure -display-line-numbers)
-       (display-line-numbers-mode +1)))))
+  ((clojure-mode-hook clojure-ts-mode-hook) . backpack--clojure-setup-h))
 
 (leaf clojure-ts-mode
   :doc "tree-sitter support for Clojure"

@@ -53,13 +53,11 @@
   ;; `:global-minor-mode' cannot pass, and there is no fringe outside a GUI.
   (when (display-graphic-p)
     (treemacs-fringe-indicator-mode 'always))
-
   ;; `deferred' shells out to the python helper; `simple' is the fallback.
   (pcase (cons (and (executable-find "git") t)
                (and treemacs-python-executable t))
     (`(t . t) (treemacs-git-mode 'deferred))
     (`(t . _) (treemacs-git-mode 'simple)))
-
   ;; The extensions ship inside the treemacs build (see `:files' above), so
   ;; they are plain leaves gated on flags instead of their own elpaca recipes.
   (leaf treemacs-magit
@@ -67,7 +65,6 @@
     :when (and (not (gearp! :tools treemacs -magit))
                (gearp! :tools magit))
     :require t)
-
   (leaf treemacs-mu4e
     :doc "a mu4e maildir sidebar rendered with treemacs"
     :when (and (not (gearp! :tools treemacs -mu4e))
@@ -75,7 +72,6 @@
     :doctor ("mu" . ("needed to list and count maildirs" required))
     :require t
     :bind ("C-c f m" . treemacs-mu4e))
-
   (leaf treemacs-tab-bar
     :doc "scope treemacs workspaces to tab-bar tabs"
     :when (gearp! :tools treemacs tab-bar)

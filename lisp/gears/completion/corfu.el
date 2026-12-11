@@ -1,3 +1,19 @@
+;;; -*- lexical-binding: t; -*-
+(defun backpack--corfu-auto-h ()
+  "Enable automatic Corfu completion in the current buffer."
+  (setq-local corfu-auto t))
+
+(defun backpack--corfu-eglot-auto-h ()
+  "Enable zero-prefix automatic Corfu completion in Eglot buffers."
+  (setq-local corfu-auto t)
+  (setq-local corfu-auto-prefix 0)
+  (setq-local corfu-auto-delay
+              (if (gearp! :completion corfu auto-idle-slow)
+                  2.0
+                1.0))
+  (setq-local corfu-auto-commands
+              (append corfu-auto-commands '(newline newline-and-indent))))
+
 (leaf corfu
   :doc "enhances in-buffer completion with a small completion popup.
 Flags: auto-for-prog (auto in prog-mode), auto-for-text (auto in text-mode),
@@ -8,26 +24,15 @@ On Emacs < 31 in terminal, uses corfu-terminal (overlay-based popup)."
   :ensure (corfu :ref "75be36fe63e78c63ac71c32039ab07836bd532ac")
   :init
   (when (gearp! :completion corfu auto-for-prog)
-    (add-hook 'prog-mode-hook (lambda () (setq-local corfu-auto t))))
-
+    (add-hook 'prog-mode-hook #'backpack--corfu-auto-h))
   (when (gearp! :completion corfu auto-for-text)
-    (add-hook 'text-mode-hook (lambda () (setq-local corfu-auto t))))
-
+    (add-hook 'text-mode-hook #'backpack--corfu-auto-h))
   (when (or (gearp! :completion corfu auto-idle) (gearp! :completion corfu auto-idle-slow))
-    (add-hook 'eglot-managed-mode-hook
-              (lambda ()
-                (setq-local corfu-auto t)
-                (setq-local corfu-auto-prefix 0)
-                (setq-local corfu-auto-delay
-                            (if (gearp! :completion corfu auto-idle-slow)
-                                2.0
-                              1.0))
-                (setq-local corfu-auto-commands
-                            (append corfu-auto-commands '(newline newline-and-indent))))))
+    (add-hook 'eglot-managed-mode-hook #'backpack--corfu-eglot-auto-h))
   :custom
-  (tab-always-indent			.	'complete)
-  (text-mode-ispell-word-completion	.	nil)
-  (read-extended-command-predicate	.	#'command-completion-default-include-p)
+  (tab-always-indent                    .       'complete)
+  (text-mode-ispell-word-completion     .       nil)
+  (read-extended-command-predicate      .       #'command-completion-default-include-p)
   :hook
   (corfu-mode-hook . corfu-popupinfo-mode)
   :config
@@ -36,12 +41,12 @@ On Emacs < 31 in terminal, uses corfu-terminal (overlay-based popup)."
   ;; predicates.  This causes wrong-type-argument on corfu-complete
   ;; in emacs-lisp-mode.  Fixed in Emacs 31.
   (when (and (< emacs-major-version 31)
-	     (fboundp 'elisp--shorthand-aware-fboundp))
-    (advice-add 'elisp--shorthand-aware-fboundp :filter-args
-		(lambda (args)
-		  (if (stringp (car args))
-		      (list (intern (car args)))
-		    args))))
+             (fboundp 'elisp--shorthand-aware-fboundp))
+    (advice-add #'elisp--shorthand-aware-fboundp :filter-args
+                (lambda (args)
+                  (if (stringp (car args))
+                      (list (intern (car args)))
+                    args))))
   :global-minor-mode global-corfu-mode)
 
 (leaf popon

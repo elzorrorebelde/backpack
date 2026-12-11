@@ -22,7 +22,7 @@ package as failed instead of silently shipping a build without the binary."
   (let ((default-directory (elpaca<-source-dir e)))
     (elpaca-with-process (elpaca-process-call "make" "server/epdfinfo")
       (unless success
-        (error "epdfinfo compilation failed: %s"
+        (error "Epdfinfo compilation failed: %s"
                (string-trim (concat (or stdout "") "\n" (or stderr "")))))))
   (elpaca-continue e))
 

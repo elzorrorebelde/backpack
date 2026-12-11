@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Declare tree-sitter languages needed by this gear
 (when (backpack-treesit-was-asked 'nix)
   (backpack-treesit-recipe! nix
@@ -27,11 +28,11 @@
   ((nix-mode-hook nix-ts-mode-hook) . eglot-ensure)
   :config
   (add-to-list 'eglot-server-programs
-	       `(nix-mode . ,(eglot-alternatives '(("nixd")
-						   ("nil" "--stdio")))))
+               `(nix-mode . ,(eglot-alternatives '(("nixd")
+                                                   ("nil" "--stdio")))))
   (add-to-list 'eglot-server-programs
-	       `(nix-ts-mode . ,(eglot-alternatives '(("nixd")
-						      ("nil" "--stdio"))))))
+               `(nix-ts-mode . ,(eglot-alternatives '(("nixd")
+                                                      ("nil" "--stdio"))))))
 
 (leaf nix-ts-mode
   :doc "tree-sitter major mode for nix"

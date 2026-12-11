@@ -1,6 +1,6 @@
 ;; -*- lexical-binding: t; -*-
 
-(defun gear--compile-pele-native-module (context)
+(defun backpack-gear--compile-pele-native-module (context)
   "Build and install Pele's native module from CONTEXT during `backpack ensure'."
   (let* ((source-dir (plist-get context :source-dir))
          (build-dir (plist-get context :build-dir))
@@ -32,13 +32,13 @@
   :url "https://github.com/LuciusChen/pele.el"
   :when (gearp! :editing mermaid)
   :mode (("\\.mmd\\'" . pele-mode)
-	 ("\\.mermaid\\'" . pele-mode))
+         ("\\.mermaid\\'" . pele-mode))
   :ensure (pele :ref "8b37ebc41b4b5cd10c3fb645bd8e5d07d1f90fc8" :host github :repo "LuciusChen/pele.el")
-  :native-module gear--compile-pele-native-module
+  :native-module backpack-gear--compile-pele-native-module
   :hook
   (pele-mode-hook . (lambda ()
-		      (unless (gearp! :editing mermaid -display-line-numbers)
-			(display-line-numbers-mode))))
+                      (unless (gearp! :editing mermaid -display-line-numbers)
+                        (display-line-numbers-mode))))
   :init
   ;; Rendering is provisioned explicitly by `backpack ensure'.
   (setq pele-module-auto-install nil))
