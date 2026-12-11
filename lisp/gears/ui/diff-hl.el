@@ -25,25 +25,27 @@
   :global-minor-mode diff-hl-margin-mode)
 
 (when (gearp! :ui diff-hl)
-  (with-eval-after-load 'transient
-    (transient-define-prefix backpack-diff-hl-menu ()
-      "Diff-HL commands for the current project."
-      ["Navigation"
-       ("n" "Next hunk" diff-hl-next-hunk :transient t)
-       ("p" "Previous hunk" diff-hl-previous-hunk :transient t)
-       ("h" "Show hunk" diff-hl-show-hunk)]
-      ["Reference revision"
-       ("r" "Set revision" diff-hl-set-reference-rev-in-project)
-       ("R" "Reset to HEAD" diff-hl-reset-reference-rev-in-project)]
-      ["Amend"
-       ("a" "Toggle amend mode" diff-hl-amend-mode)]))
-  ;; Ensure transient is loaded before first invocation
-  (unless (fboundp 'backpack-diff-hl-menu)
-    (defun backpack-diff-hl-menu ()
-      "Diff-HL commands for the current project.
-Stub that loads transient on first call, then re-dispatches."
-      (interactive)
-      (require 'transient)
-      (call-interactively #'backpack-diff-hl-menu)))
+  ;; Keep the `transient-define-prefix' call quoted.  Leaf-keywords autoloads
+  ;; it as a macro and `load' macroexpands function bodies, so a literal call
+  ;; would load Transient while the gear files load -- before Elpaca activates
+  ;; it, which makes Elpaca warn "transient loaded before Elpaca activation".
+  (defun backpack-diff-hl-menu ()
+    "Diff-HL commands for the current project."
+    (interactive)
+    (require 'transient)
+    (unless (fboundp 'backpack-diff-hl-prefix)
+      (eval '(transient-define-prefix backpack-diff-hl-prefix ()
+               "Diff-HL commands for the current project."
+               ["Navigation"
+                ("n" "Next hunk" diff-hl-next-hunk :transient t)
+                ("p" "Previous hunk" diff-hl-previous-hunk :transient t)
+                ("h" "Show hunk" diff-hl-show-hunk)]
+               ["Reference revision"
+                ("r" "Set revision" diff-hl-set-reference-rev-in-project)
+                ("R" "Reset to HEAD" diff-hl-reset-reference-rev-in-project)]
+               ["Amend"
+                ("a" "Toggle amend mode" diff-hl-amend-mode)])
+            t))
+    (call-interactively #'backpack-diff-hl-prefix))
   (with-eval-after-load 'project
     (keymap-set project-prefix-map "R" #'backpack-diff-hl-menu)))
