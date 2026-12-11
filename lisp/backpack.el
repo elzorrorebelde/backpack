@@ -591,8 +591,16 @@ The behavior depends on `backpack-mode':
   ;; those functions will run here, after all packages are ready.
   (run-hooks 'backpack-user-after-init-hook)
   (backpack--profile-mark "user-after-init")
+  ;; Startup keeps `gc-cons-threshold' at `most-positive-fixnum' (see
+  ;; early-init.el) so the gear files and package activation do not pay for
+  ;; garbage collection on the way to the first buffer; that was ~160 ms in
+  ;; seven pauses.  Restore the steady-state value now, preserving the
+  ;; larger Windows default (big pipe/IPC buffers during LSP bursts).
   (when (eq (default-value 'gc-cons-threshold) most-positive-fixnum)
-    (setq-default gc-cons-threshold (* 16 1024 1024)))
+    (setq-default gc-cons-threshold
+                  (if backpack--system-windows-p
+                      (* 64 1024 1024)
+                    (* 16 1024 1024))))
   (backpack--profile-mark "finalize-done")
   (when (backpack-normal-mode-p)
     (message "Backpack initialized in %.2fs" backpack-init-time))
