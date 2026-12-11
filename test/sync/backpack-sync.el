@@ -597,5 +597,23 @@ ran.  The cache paths are redirected so no real cache is touched."
              (should (= 2 (funcall (plist-get context :build-count)))))
          (setq features (delq 'elpaca-autoloads features)))))))
 
+(ert-deftest backpack-sync-queued-package-count-deduplicates ()
+  "Count distinct package ids across every queue."
+  (let ((elpaca--queues
+         (list (backpack-sync-test--ref-queue '(foo nil finished)
+                                              '(bar nil queued))
+               (backpack-sync-test--ref-queue '(foo nil finished)))))
+    (should (= 2 (backpack--queued-package-count)))))
+
+(ert-deftest backpack-sync-format-final-progress-separates-dependencies ()
+  "The closing line separates declared packages from dependencies."
+  (should (equal (backpack--format-final-progress 112 112 78)
+                 "Installing packages... [112/112] Done! (78 declared, 34 dependencies)"))
+  (should (equal (backpack--format-final-progress 5 5 5)
+                 "Installing packages... [5/5] Done!"))
+  ;; Failures keep the split absent when nothing was pulled in.
+  (should (equal (backpack--format-final-progress 3 4 4)
+                 "Installing packages... [3/4] Done!")))
+
 (provide 'backpack-sync-test)
 ;;; backpack-sync.el ends here

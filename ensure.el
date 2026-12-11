@@ -47,6 +47,11 @@
 (defvar backpack--last-progress-message nil
   "Last progress message printed, to avoid duplicates.")
 
+(defvar backpack--declared-package-count nil
+  "Packages queued before elpaca resolved their dependencies.
+Captured by `backpack--wait-with-progress' so the closing progress line
+can separate what was declared from what was pulled in.")
+
 (defun backpack--get-package-status-summary ()
   "Get a summary of package statuses from elpaca queues."
   (let ((finished 0)
@@ -136,6 +141,7 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
 
 (defun backpack--wait-with-progress ()
   "Wait for elpaca to finish while showing progress."
+  (setq backpack--declared-package-count (backpack--queued-package-count))
   (message "Installing packages...")
   (let* ((queues (reverse elpaca--queues))
          (q (car elpaca--queues))
@@ -196,9 +202,11 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
   (let* ((summary (backpack--get-package-status-summary))
          (failed-pkgs (plist-get summary :failed-packages)))
     (message "")
-    (message "Installing packages... [%d/%d] Done!"
-             (plist-get summary :finished)
-             (plist-get summary :total))
+    (message "%s"
+             (backpack--format-final-progress
+              (plist-get summary :finished)
+              (plist-get summary :total)
+              backpack--declared-package-count))
     (when failed-pkgs
       (message "")
       (message "WARNING: %d package(s) failed to install:" (length failed-pkgs))

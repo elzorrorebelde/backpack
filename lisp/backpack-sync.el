@@ -871,5 +871,28 @@ them in the current session without requiring a restart."
              (when moving
                (goto-char (process-mark proc))))))))))
 
+(defun backpack--queued-package-count ()
+  "Return the number of distinct packages sitting in `elpaca--queues'.
+Called before elpaca resolves dependencies, this is the number of
+packages Backpack's gears and the user actually asked for."
+  (let (ids)
+    (dolist (queue elpaca--queues)
+      (dolist (entry (elpaca-q<-elpacas queue))
+        (push (elpaca<-id (cdr entry)) ids)))
+    (length (delete-dups ids))))
+
+(defun backpack--format-final-progress (finished total &optional declared)
+  "Format the closing progress line of `backpack ensure'.
+FINISHED and TOTAL come from elpaca's queues.  DECLARED, when non-nil,
+is how many packages were queued before elpaca added their
+dependencies; it is reported so TOTAL is not mistaken for the number of
+packages the user declared."
+  (let ((deps (if declared (- total declared) 0)))
+    (format "Installing packages... [%d/%d] Done!%s"
+            finished total
+            (if (> deps 0)
+                (format " (%d declared, %d dependencies)" declared deps)
+              ""))))
+
 (provide 'backpack-sync)
 ;;; backpack-sync.el ends here
