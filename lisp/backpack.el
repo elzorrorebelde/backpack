@@ -72,6 +72,8 @@
 
 (require 'backpack-email-utils)
 
+(require 'backpack-fonts)
+
 (require 'backpack-inventory)
 
 (require 'backpack-treesit)

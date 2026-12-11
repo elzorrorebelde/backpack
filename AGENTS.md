@@ -63,6 +63,7 @@ All live under `lisp/`:
 | `backpack-gc.el`          | Orphaned package cleanup (`backpack-gc` command)                                                                    |
 | `backpack-treesit.el`     | Tree-sitter grammar declaration, installation, state tracking, and introspection                                   |
 | `backpack-email-utils.el` | `backpack/mu4e-easy-context` helper macro                                                                          |
+| `backpack-fonts.el`       | `backpack-font!` macro: one font per text role (`default`/`fixed`/`variable`)                                    |
 | `backpack-inventory.el`   | Self-documenting inventory browser (`M-x backpack-inventory`)                                                      |
 | `backpack-yaml-ls.el`     | yaml-language-server LSP protocol extensions for Eglot (schema selection, schema browsing)                         |
 | `backpack-startup-profile.el` | Opt-in startup profiler: phase timeline, load/require tree, elpaca steps, init forms, CPU profile, first-buffer time |
@@ -93,6 +94,7 @@ emacs-backpack/
 │   ├── backpack-sync.el           # Package synchronisation (elpaca install/build/activate)
 │   ├── backpack-gc.el             # Orphaned package cleanup
 │   ├── backpack-email-utils.el    # mu4e context helper
+│   ├── backpack-fonts.el          # `backpack-font!' macro (default/fixed/variable)
 │   ├── backpack-inventory.el     # Self-documenting inventory browser
 │   ├── backpack-treesit.el        # Tree-sitter grammar declaration, installation, and introspection
 │   ├── backpack-yaml-ls.el        # yaml-language-server LSP protocol extensions
@@ -960,7 +962,55 @@ Notes and limitations:
 - The user's `gear!` declaration is the single source of truth for what features
   are active. It is stored in `backpack--gear` at runtime.
 
-### Adding a New Gear
+### Font Configuration Helpers
+
+Emacs renders text through three faces, and users usually want a different font
+for each. `lisp/backpack-fonts.el` provides one macro with a role argument:
+
+```elisp
+(backpack-font! "Iosevka Nerd Font Mono" 16 'default)
+(backpack-font! "Iosevka Nerd Font Mono" 16 'fixed)
+(backpack-font! "Iosevka Comfy"          16 'variable)
+```
+
+| role | face | used for |
+|---|---|---|
+| `default` | `default` | ordinary text in every buffer |
+| `fixed` (or `fixed-pitch`) | `fixed-pitch` | monospaced runs inside a `variable-pitch` buffer, e.g. code in Org |
+| `variable` (or `variable-pitch`) | `variable-pitch` | prose, when a buffer asks for a proportional font |
+
+The role is optional and defaults to `default`. The size is in **points**:
+`:height` wants tenths of a point, so the macro converts 16 into 160 and 13.5
+into 135; pass `nil` to keep the current size. Extra face attributes may follow
+as keyword arguments:
+
+```elisp
+(backpack-font! "Iosevka Term" 14 'default :weight 'medium)
+(backpack-font! "Iosevka Term" nil 'fixed)          ; family only
+```
+
+The size and role are resolved at **expansion** time, so the role must be a
+literal symbol: an unknown role, or an Emacs older than 29.1, is an error while
+the init file is macroexpanded rather than a silent no-op at run time.
+
+Verification happens where it can be authoritative: the face is always set, and
+when a graphical frame exists the family is looked up with `find-font'. A
+missing family is still applied (Emacs falls back) but a warning names it, once
+per session, because a typo there is otherwise silent.
+
+There is deliberately **no check in `backpack ensure`**: a batch session has no
+frame, and `find-font' answers nil for every family, installed or not -- so a
+check there would report false negatives. The alternatives are all worse:
+`fc-match' is Linux-only (macOS needs Homebrew fontconfig, Git for Windows does
+not ship it), and `system_profiler' / `reg query' probes would be per-platform
+code we cannot test. One code path, verified where verification is possible.
+
+These macros are deliberately *not* a startup optimisation: applying the font
+before the first frame exists (`default-frame-alist`) was measured to be ~220 ms
+slower, because creating a frame with a concrete family resolves its fontset
+there and then. Keep them in the init file, where they run after the frame.
+
+## Adding a New Gear
 
 To add a new gear:
 
