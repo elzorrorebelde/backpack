@@ -42,10 +42,17 @@ echo Available actions: ensure, gc, bench, profile>&2
 exit /b 1
 
 :ensure
-echo Backpack: Synchronizing packages...
+set "VERBOSE=nil"
+if "%FLAG%"=="--verbose" set "VERBOSE=t"
+if "%FLAG%"=="-v" set "VERBOSE=t"
+if "!VERBOSE!"=="t" (
+    echo Backpack: Synchronizing packages ^(verbose^)...
+) else (
+    echo Backpack: Synchronizing packages...
+)
 echo Backpack directory: %BACKPACK_DIR%
 echo.
-emacs --batch --eval "(setq user-emacs-directory \"%BACKPACK_DIR_FWD%/\")" -l "%BACKPACK_DIR_FWD%/ensure.el"
+emacs --batch --eval "(setq user-emacs-directory \"%BACKPACK_DIR_FWD%/\")" --eval "(setq backpack-ensure-verbose !VERBOSE!)" -l "%BACKPACK_DIR_FWD%/ensure.el"
 exit /b %errorlevel%
 
 :gc

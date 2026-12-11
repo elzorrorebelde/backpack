@@ -598,93 +598,114 @@ The behavior depends on `backpack-mode':
     (message "Backpack initialized in %.2fs" backpack-init-time))
   t)
 
+(defconst backpack--gear-files
+  '(
+    "config/default"
+    "ui/theme"
+    "ui/treesit"
+    "ui/diff-hl"
+    "completion/compat"
+    "completion/consult"
+    "completion/corfu"
+    "completion/cape"
+    "completion/eglot"
+    "completion/embark"
+    "completion/marginalia"
+    "completion/nerd-icons-completion"
+    "completion/orderless"
+    "completion/vertico"
+    "completion/wgrep"
+    "completion/templates"
+    "tools/activities"
+    "tools/dape"
+    "tools/devenv"
+    "tools/eldoc"
+    "tools/envrc"
+    "tools/magit"
+    "tools/org-remark"
+    "tools/pdf"
+    "tools/puni"
+    "tools/cool-motions"
+    "tools/dired"
+    "tools/treemacs"
+    "tools/whitespaces"
+    "checkers/spellchecking"
+    "email/mu4e"
+    "term/vterm"
+    "term/eshell"
+    "term/powershell"
+    "ai/anvil"
+    "ai/eca"
+    "editing/assembler"
+    "os/windows"
+    "editing/c"
+    "editing/cmake"
+    "editing/clojure"
+    "editing/cpp"
+    "editing/css"
+    "editing/dart"
+    "editing/emacs-lisp"
+    "editing/go"
+    "editing/haskell"
+    "editing/html"
+    "editing/hyprland"
+    "editing/java"
+    "editing/javascript"
+    "editing/json"
+    "editing/kdl"
+    "editing/kotlin"
+    "editing/latex"
+    "editing/less"
+    "editing/lua"
+    "editing/make"
+    "editing/markdown"
+    "editing/mermaid"
+    "editing/nix"
+    "editing/objc"
+    "editing/org"
+    "editing/powershell"
+    "editing/python"
+    "editing/qml"
+    "editing/rst"
+    "editing/rust"
+    "editing/sass"
+    "editing/scss"
+    "editing/svelte"
+    "editing/terraform"
+    "editing/toml"
+    "editing/typescript"
+    "editing/typst"
+    "editing/yaml")
+  "Gear files to load, in order, relative to `gears/'.
+Gear files are not auto-discovered: the order is explicit because some
+gears depend on variables or autoloads set up by earlier ones.  A new
+gear must be added here (see AGENTS.md).")
+
+(defvar backpack-ensure-verbose nil
+  "If non-nil, `backpack ensure' prints one line per loaded file and
+per up-to-date tree-sitter grammar.  `bin/backpack ensure --verbose'
+sets it; nil keeps the sync output terse.")
+
 (defun backpack-load-gear-files ()
   "Load all gears available."
   (backpack--profile-mark "gear-files-start")
   (setq backpack--native-module-builders nil)
-  (load (expand-file-name "gears/config/default" backpack-core-dir))
-  (load (expand-file-name "gears/ui/theme" backpack-core-dir))
-  (load (expand-file-name "gears/ui/treesit" backpack-core-dir))
-  (load (expand-file-name "gears/ui/diff-hl" backpack-core-dir))
-  (load (expand-file-name "gears/completion/compat" backpack-core-dir))
-  (load (expand-file-name "gears/completion/consult" backpack-core-dir))
-  (load (expand-file-name "gears/completion/corfu" backpack-core-dir))
-  (load (expand-file-name "gears/completion/cape" backpack-core-dir))
-  (load (expand-file-name "gears/completion/eglot" backpack-core-dir))
-  (load (expand-file-name "gears/completion/embark" backpack-core-dir))
-  (load (expand-file-name "gears/completion/marginalia" backpack-core-dir))
-  (load (expand-file-name "gears/completion/nerd-icons-completion" backpack-core-dir))
-  (load (expand-file-name "gears/completion/orderless" backpack-core-dir))
-  (load (expand-file-name "gears/completion/vertico" backpack-core-dir))
-  (load (expand-file-name "gears/completion/wgrep" backpack-core-dir))
-  (load (expand-file-name "gears/completion/templates" backpack-core-dir))
-  (load (expand-file-name "gears/tools/activities" backpack-core-dir))
-  (load (expand-file-name "gears/tools/dape" backpack-core-dir))
-  (load (expand-file-name "gears/tools/devenv" backpack-core-dir))
-  (load (expand-file-name "gears/tools/eldoc" backpack-core-dir))
-  (load (expand-file-name "gears/tools/envrc" backpack-core-dir))
-  (load (expand-file-name "gears/tools/magit" backpack-core-dir))
-  (load (expand-file-name "gears/tools/org-remark" backpack-core-dir))
-  (load (expand-file-name "gears/tools/pdf" backpack-core-dir))
-  (load (expand-file-name "gears/tools/puni" backpack-core-dir))
-  (load (expand-file-name "gears/tools/cool-motions" backpack-core-dir))
-  (load (expand-file-name "gears/tools/dired" backpack-core-dir))
-  (load (expand-file-name "gears/tools/treemacs" backpack-core-dir))
-  (load (expand-file-name "gears/tools/whitespaces" backpack-core-dir))
-  (load (expand-file-name "gears/checkers/spellchecking" backpack-core-dir))
-  (load (expand-file-name "gears/email/mu4e" backpack-core-dir))
-  (load (expand-file-name "gears/term/vterm" backpack-core-dir))
-  (load (expand-file-name "gears/term/eshell" backpack-core-dir))
-  (load (expand-file-name "gears/term/powershell" backpack-core-dir))
-  (load (expand-file-name "gears/ai/anvil" backpack-core-dir))
-  (load (expand-file-name "gears/ai/eca" backpack-core-dir))
-  (load (expand-file-name "gears/editing/assembler" backpack-core-dir))
-  (load (expand-file-name "gears/os/windows" backpack-core-dir))
-  (load (expand-file-name "gears/editing/c" backpack-core-dir))
-  (load (expand-file-name "gears/editing/cmake" backpack-core-dir))
-  (load (expand-file-name "gears/editing/clojure" backpack-core-dir))
-  (load (expand-file-name "gears/editing/cpp" backpack-core-dir))
-  (load (expand-file-name "gears/editing/css" backpack-core-dir))
-  (load (expand-file-name "gears/editing/dart" backpack-core-dir))
-  (load (expand-file-name "gears/editing/emacs-lisp" backpack-core-dir))
-  (load (expand-file-name "gears/editing/go" backpack-core-dir))
-  (load (expand-file-name "gears/editing/haskell" backpack-core-dir))
-  (load (expand-file-name "gears/editing/html" backpack-core-dir))
-  (load (expand-file-name "gears/editing/hyprland" backpack-core-dir))
-  (load (expand-file-name "gears/editing/java" backpack-core-dir))
-  (load (expand-file-name "gears/editing/javascript" backpack-core-dir))
-  (load (expand-file-name "gears/editing/json" backpack-core-dir))
-  (load (expand-file-name "gears/editing/kdl" backpack-core-dir))
-  (load (expand-file-name "gears/editing/kotlin" backpack-core-dir))
-  (load (expand-file-name "gears/editing/latex" backpack-core-dir))
-  (load (expand-file-name "gears/editing/less" backpack-core-dir))
-  (load (expand-file-name "gears/editing/lua" backpack-core-dir))
-  (load (expand-file-name "gears/editing/make" backpack-core-dir))
-  (load (expand-file-name "gears/editing/markdown" backpack-core-dir))
-  (load (expand-file-name "gears/editing/mermaid" backpack-core-dir))
-  (load (expand-file-name "gears/editing/nix" backpack-core-dir))
-  (load (expand-file-name "gears/editing/objc" backpack-core-dir))
-  (load (expand-file-name "gears/editing/org" backpack-core-dir))
-  (load (expand-file-name "gears/editing/powershell" backpack-core-dir))
-  (load (expand-file-name "gears/editing/python" backpack-core-dir))
-  (load (expand-file-name "gears/editing/qml" backpack-core-dir))
-  (load (expand-file-name "gears/editing/rst" backpack-core-dir))
-  (load (expand-file-name "gears/editing/rust" backpack-core-dir))
-  (load (expand-file-name "gears/editing/sass" backpack-core-dir))
-  (load (expand-file-name "gears/editing/scss" backpack-core-dir))
-  (load (expand-file-name "gears/editing/svelte" backpack-core-dir))
-  (load (expand-file-name "gears/editing/terraform" backpack-core-dir))
-  (load (expand-file-name "gears/editing/toml" backpack-core-dir))
-  (load (expand-file-name "gears/editing/typescript" backpack-core-dir))
-  (load (expand-file-name "gears/editing/typst" backpack-core-dir))
-  (load (expand-file-name "gears/editing/yaml" backpack-core-dir))
-;;; User defined leaf blocks
+  (dolist (gear backpack--gear-files)
+    (load (expand-file-name (concat "gears/" gear) backpack-core-dir)
+          ;; NOMESSAGE: `load' would otherwise print one "Loading ..."
+          ;; line per gear, which is 76 lines of noise in `ensure'.  Only
+          ;; the load message is suppressed -- warnings still surface.
+          nil (not backpack-ensure-verbose)))
+  (when (backpack-sync-mode-p)
+    (message "Backpack: %d gear files loaded" (length backpack--gear-files)))
+  ;;; User defined leaf blocks
   ;; any variable set here will be overridden by the user's
   ;; configuration on `backpack-user-dir'/init.el. Packages here will
   ;; load unconditionally unless the user place guards and activate
   ;; them in `gear!'
-  (when (file-exists-p (expand-file-name "packages.el" backpack-user-dir))
-    (load (expand-file-name "packages.el" backpack-user-dir))))
+  (let ((user-packages (expand-file-name "packages.el" backpack-user-dir)))
+    (when (file-exists-p user-packages)
+      (load user-packages nil (not backpack-ensure-verbose)))))
 
 (provide 'backpack)
 ;;; backpack.el ends here

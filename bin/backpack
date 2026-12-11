@@ -10,7 +10,8 @@ if [ -z "$ACTION" ]; then
     echo "Usage: $0 <action> [flags]" >&2
     echo "" >&2
     echo "Available actions:" >&2
-    echo "  ensure        Install and build all packages (without activation)" >&2
+    echo "  ensure [--verbose]" >&2
+    echo "                Install and build all packages (without activation)" >&2
     echo "  gc [--dry-run] Remove orphaned packages no longer needed by configuration" >&2
     echo "  bench          Run the Backpack benchmark suite (A/B vs :os windows)" >&2
     echo "  profile [--tty] [--keep-open] [--json]" >&2
@@ -32,13 +33,21 @@ if [ ! -f "$BACKPACK_DIR/ensure.el" ] || [ ! -d "$BACKPACK_DIR/base-packages" ];
 fi
 
 if [ "$ACTION" = "ensure" ]; then
-    echo "Backpack: Synchronizing packages..."
+    VERBOSE="nil"
+    if [ "$FLAG" = "--verbose" ] || [ "$FLAG" = "-v" ]; then
+        VERBOSE="t"
+        echo "Backpack: Synchronizing packages (verbose)..."
+    else
+        echo "Backpack: Synchronizing packages..."
+    fi
     echo "Backpack directory: $BACKPACK_DIR"
     echo ""
     # Run Emacs in batch mode with ensure.el
-    # ensure.el handles loading backpack.el with sync mode enabled
+    # ensure.el handles loading backpack.el with sync mode enabled.
+    # A full log of every run lands in .cache/etc/ensure-*.log
     emacs --batch \
         --eval "(setq user-emacs-directory \"$BACKPACK_DIR/\")" \
+        --eval "(setq backpack-ensure-verbose $VERBOSE)" \
         -l "$BACKPACK_DIR/ensure.el"
     exit $?
 

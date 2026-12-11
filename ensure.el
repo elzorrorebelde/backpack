@@ -28,7 +28,16 @@
 ;; Load backpack.el which sets up all the infrastructure
 ;; This will also install/build elpaca from base-packages if needed
 (let ((backpack-file (expand-file-name "lisp/backpack.el" user-emacs-directory)))
-  (load backpack-file nil nil nil t))
+  ;; NOMESSAGE: keep the "Loading ..." line out of the sync output.
+  (load backpack-file nil t nil t))
+
+;; Verbose is opted into from the CLI (`bin/backpack ensure --verbose'),
+;; which sets `backpack-ensure-verbose' before this file is evaluated.
+(defvar backpack-ensure-verbose nil
+  "If non-nil, print one line per loaded file and per up-to-date grammar.")
+
+(defvar backpack--ensure-log-file nil
+  "File receiving a full copy of this run's messages, or nil.")
 
 ;; At this point, elpaca should be loaded from backpack--ensure-elpaca
 ;; (build steps are configured by `backpack--setup-elpaca-for-mode';
@@ -37,7 +46,7 @@
 ;; Load user configuration to get gear declarations
 (let ((init-file (expand-file-name "init.el" backpack-user-dir)))
   (when (file-exists-p init-file)
-    (load init-file t)))
+    (load init-file t (not backpack-ensure-verbose))))
 
 ;; Load all gears (which queues packages via :ensure)
 (backpack-load-gear-files)
@@ -227,18 +236,21 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
 ;; After elpaca-wait completes, run our finalization
 ;; (elpaca-after-init-hook doesn't run when using elpaca-wait in batch mode)
 (when backpack--treesit-langs
-  (message "")
-  (message "Installing tree-sitter grammars...")
   (backpack--install-treesit-grammars))
 
-(message "")
+(message "Backpack synchronization complete.")
 
-(message "========================================")
-
-(message "Backpack synchronization complete!")
-
-(message "You can now start Emacs normally.")
-
-(message "========================================")
+;; The console output is deliberately terse, so keep the whole run --
+;; progress, warnings, per-file detail -- in a log next to the other
+;; cache data.  `*Messages*' holds everything, including what `load''s
+;; NOMESSAGE kept off the terminal.
+(setq backpack--ensure-log-file
+      (expand-file-name (format-time-string "ensure-%Y%m%d-%H%M%S.log")
+                        (expand-file-name "etc" backpack-cache-dir)))
+(when backpack--ensure-log-file
+  (make-directory (file-name-directory backpack--ensure-log-file) t)
+  (with-current-buffer (get-buffer-create "*Messages*")
+    (write-region (point-min) (point-max) backpack--ensure-log-file nil 'quiet))
+  (message "Backpack: full log in %s" backpack--ensure-log-file))
 
 (kill-emacs 0)

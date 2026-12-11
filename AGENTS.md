@@ -70,9 +70,11 @@ All live under `lisp/`:
 ### Gear Files
 
 Each gear is a standalone `.el` file under `lisp/gears/<pouch>/<gear>.el`.
-Gear files do **not** use `provide` -- they are loaded directly via `load` calls
-in `backpack-load-gear-files`. Every gear file self-gates using `gearp!` checks
-so it is safe to load all of them unconditionally.
+Gear files do **not** use `provide` -- they are loaded directly by
+`backpack-load-gear-files` from the ordered manifest `backpack--gear-files`
+(paths relative to `lisp/gears/`, without the `.el` extension). Every gear file
+self-gates using `gearp!` checks so it is safe to load all of them
+unconditionally.
 
 ## Directory Structure
 
@@ -250,8 +252,8 @@ activation are guaranteed to run.
 ### Batch sync mode (`backpack ensure`)
 
 ```
-bin/backpack ensure        # Unix
-bin\backpack.cmd ensure    # Windows
+bin/backpack ensure [--verbose]        # Unix
+bin\backpack.cmd ensure [--verbose]    # Windows
  → emacs --batch -l ensure.el
     ├─ Sets backpack-mode to 'sync
     ├─ Loads backpack.el, user init.el
@@ -259,8 +261,14 @@ bin\backpack.cmd ensure    # Windows
     ├─ Waits for elpaca to install/build all packages
     ├─ Activates enable-on-sync packages (e.g., treesit-auto)
     ├─ Installs tree-sitter grammars
+    ├─ Writes the full run to .cache/etc/ensure-YYYYMMDD-HHMMSS.log
     └─ Exits
 ```
+
+Console output is terse: gear loading is silenced with `load`'s `NOMESSAGE`
+argument (not `inhibit-message`, which would also hide warnings) and
+up-to-date grammars are only counted, not listed.  `--verbose` restores one
+line per file and per grammar; the log file always has the rest.
 
 Sync mode records the Emacs version that built the packages in
 `.cache/state/build-version.eld` (alongside `package-refs.eld`).  When it differs
@@ -947,10 +955,12 @@ To add a new gear:
 3. Include a `:doc` string on each leaf block for the inventory system.
 4. If external tools are needed, use the `:doctor` keyword.
 5. If fonts are needed, use the `:fonts` keyword.
-6. **Add a `load` call** to `backpack-load-gear-files` in `lisp/backpack.el`.
-   Gear files are **not** auto-discovered for loading -- they must be explicitly
-   listed. (The inventory system discovers them from the filesystem, but the
-   load order is explicit.)
+6. **Add the gear to `backpack--gear-files`** in `lisp/backpack.el`
+   (`"pouch/gear"`, no extension). Gear files are **not** auto-discovered for
+   loading -- they must be listed explicitly. The inventory system discovers
+   them from the filesystem, but the load order is explicit, and
+   `test/gears/backpack-gears.el` fails if an entry does not resolve to a
+   file.
 7. If the gear supports tree-sitter, use `backpack-treesit-langs!` to declare
    the needed grammars, gated behind `(not (gearp! :pouch gear -treesit))`.
 

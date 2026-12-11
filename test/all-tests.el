@@ -17,6 +17,8 @@
 
 (load-file (expand-file-name "test/idle/backpack-idle.el" backpack-emacs-dir))
 
+(load-file (expand-file-name "test/gears/backpack-gears.el" backpack-emacs-dir))
+
 (load-file (expand-file-name "test/startup/backpack-startup-profile.el" backpack-emacs-dir))
 
 (provide 'all-tests)

@@ -491,7 +491,8 @@ with a single informational message and does no work."
             (state (backpack--treesit-read-state))
             (installed 0)
             (up-to-date 0)
-            (failed 0))
+            (failed 0)
+            (no-network nil))
         (dolist (lang backpack--treesit-langs)
           (condition-case err
               (let* ((source (alist-get lang treesit-language-source-alist))
@@ -518,11 +519,14 @@ with a single informational message and does no work."
                     (cond
                      ;; Network failure -- cannot determine state
                      ((null remote-rev)
-                      (message "Backpack: WARNING: Cannot check updates for %s (network error?), skipping" lang)
+                      (if backpack-ensure-verbose
+                          (message "Backpack: WARNING: Cannot check updates for %s (network error?), skipping" lang)
+                        (push lang no-network))
                       (cl-incf failed))
                      ;; Already compiled and up to date
                      ((and so-exists prev-rev (string= remote-rev prev-rev))
-                      (message "Backpack: Grammar for %s is up to date, skipping" lang)
+                      (when backpack-ensure-verbose
+                        (message "Backpack: Grammar for %s is up to date, skipping" lang))
                       (cl-incf up-to-date))
                      ;; Needs (re)compilation
                      (t
@@ -594,6 +598,9 @@ with a single informational message and does no work."
              (cl-incf failed))))
         ;; Persist state so the next run can skip unchanged grammars
         (backpack--treesit-write-state state)
+        (when no-network
+          (message "Backpack: WARNING: no network to check: %s (skipped)"
+                   (mapconcat #'symbol-name (nreverse no-network) ", ")))
         (message "Backpack: Tree-sitter grammars: %d installed, %d up-to-date, %d failed/skipped"
                  installed up-to-date failed))))))
 
