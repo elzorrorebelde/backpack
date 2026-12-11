@@ -509,7 +509,10 @@ ran.  The cache paths are redirected so no real cache is touched."
                          (make-directory build-dir t)
                          (with-temp-file
                              (expand-file-name "elpaca-autoloads.el" build-dir)
-                           (insert ";;; elpaca-autoloads.el --- fixture\n")))))
+                           (insert ";;; elpaca-autoloads.el --- fixture\n")
+                           ;; A loaded autoloads file must provide its own
+                           ;; feature or `require' signals an error.
+                           (insert "(provide 'elpaca-autoloads)\n")))))
               (funcall function
                        (list :vendored vendored
                              :repo-dir repo-dir
@@ -571,24 +574,28 @@ ran.  The cache paths are redirected so no real cache is touched."
   (backpack-sync-test--with-elpaca-fixture
    (lambda (context)
      (let ((load-path load-path))
-       (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
-                 ((symbol-function 'backpack-normal-mode-p) (lambda () nil)))
-         ;; First sync installs the vendored copy and builds it once.
-         (backpack--ensure-elpaca)
-         (should (= 1 (funcall (plist-get context :build-count))))
-         (should-not (backpack--elpaca-source-stale-p))
-         ;; A matching stamp means nothing to do on the next run.
-         (backpack--ensure-elpaca)
-         (should (= 1 (funcall (plist-get context :build-count))))
-         ;; A submodule update trips the stamp and triggers one refresh.
-         (backpack-sync-test--write-vendored-elpaca
-          (plist-get context :vendored) "elpaca-ui.el")
-         (backpack--ensure-elpaca)
-         (should (= 2 (funcall (plist-get context :build-count))))
-         (should (file-exists-p (expand-file-name "elpaca-ui.el"
-                                                   (plist-get context :repo-dir))))
-         (backpack--ensure-elpaca)
-         (should (= 2 (funcall (plist-get context :build-count)))))))))
+       ;; The fixture's autoloads stand in for the real library; drop the
+       ;; feature afterwards so later tests see the real one.
+       (unwind-protect
+           (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+                     ((symbol-function 'backpack-normal-mode-p) (lambda () nil)))
+             ;; First sync installs the vendored copy and builds it once.
+             (backpack--ensure-elpaca)
+             (should (= 1 (funcall (plist-get context :build-count))))
+             (should-not (backpack--elpaca-source-stale-p))
+             ;; A matching stamp means nothing to do on the next run.
+             (backpack--ensure-elpaca)
+             (should (= 1 (funcall (plist-get context :build-count))))
+             ;; A submodule update trips the stamp and triggers one refresh.
+             (backpack-sync-test--write-vendored-elpaca
+              (plist-get context :vendored) "elpaca-ui.el")
+             (backpack--ensure-elpaca)
+             (should (= 2 (funcall (plist-get context :build-count))))
+             (should (file-exists-p (expand-file-name "elpaca-ui.el"
+                                                       (plist-get context :repo-dir))))
+             (backpack--ensure-elpaca)
+             (should (= 2 (funcall (plist-get context :build-count)))))
+         (setq features (delq 'elpaca-autoloads features)))))))
 
 (provide 'backpack-sync-test)
 ;;; backpack-sync.el ends here
