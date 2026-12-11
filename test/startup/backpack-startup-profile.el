@@ -256,5 +256,33 @@ This helper is used with `unwind-protect' by the tests."
     (should (equal 1 (plist-get read-back :version)))
     (should (= 0.5 (plist-get read-back :total)))))
 
+(ert-deftest test-backpack-startup-profile-loads-without-cl-lib ()
+  "The profiler loads on its own in a pristine Emacs.
+`early-init.el' loads it before anything else in the boot sequence, so
+`cl-lib' is not available yet and the module must require it itself.
+Regression test for `void-function cl-defun' breaking `backpack profile'."
+  :tags '(backpack startup-profile)
+  (let* ((source (expand-file-name "lisp/backpack-startup-profile.el"
+                                   backpack-emacs-dir))
+         (emacs (or (and invocation-directory invocation-name
+                         (expand-file-name invocation-name
+                                           invocation-directory))
+                    "emacs"))
+         (buffer (generate-new-buffer " *backpack-profile-load*"))
+         (form (format (concat "(progn "
+                               "(when (featurep 'cl-lib) (kill-emacs 2)) "
+                               "(load %S nil t) "
+                               "(princ \"ok\"))")
+                       source))
+         status output)
+    (unwind-protect
+        (progn
+          (setq status (call-process emacs nil buffer nil
+                                     "-Q" "--batch" "--eval" form))
+          (setq output (with-current-buffer buffer (buffer-string)))
+          (should (= 0 status))
+          (should (equal "ok" output)))
+      (kill-buffer buffer))))
+
 (provide 'backpack-startup-profile-tests)
 ;;; backpack-startup-profile.el ends here

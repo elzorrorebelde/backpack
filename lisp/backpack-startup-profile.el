@@ -44,6 +44,11 @@
 
 ;;; Code:
 
+;; `early-init.el' loads this file before anything else, so `cl-lib' is not
+;; necessarily available yet: require it explicitly instead of relying on the
+;; caller (that omission made every `backpack profile' run die on `cl-defun').
+(require 'cl-lib)
+
 ;;; Variables
 
 (defvar backpack-startup-profile--active nil
