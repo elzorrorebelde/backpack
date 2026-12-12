@@ -32,6 +32,21 @@ if [ ! -f "$BACKPACK_DIR/ensure.el" ] || [ ! -d "$BACKPACK_DIR/base-packages" ];
     exit 1
 fi
 
+# Resolve the Emacs binary used for batch work.
+#
+# Packages are byte and native compiled by whichever Emacs runs `ensure', and
+# the daemon then loads those artifacts.  Two builds of the same version -- a
+# PGTK build and an X11 build of 31.1, say -- are not interchangeable, so
+# prefer the build the daemon is actually running and fall back to $PATH only
+# when no daemon is up.  Override with EMACS=/path/to/emacs.
+if [ -z "${EMACS:-}" ] && command -v emacsclient >/dev/null 2>&1; then
+    EMACS=$(emacsclient --eval '(expand-file-name invocation-name invocation-directory)' 2>/dev/null | tr -d '"' || true)
+    if [ -n "$EMACS" ] && [ ! -x "$EMACS" ]; then
+        EMACS=""
+    fi
+fi
+EMACS="${EMACS:-emacs}"
+
 if [ "$ACTION" = "ensure" ]; then
     VERBOSE="nil"
     if [ "$FLAG" = "--verbose" ] || [ "$FLAG" = "-v" ]; then
@@ -45,7 +60,7 @@ if [ "$ACTION" = "ensure" ]; then
     # Run Emacs in batch mode with ensure.el
     # ensure.el handles loading backpack.el with sync mode enabled.
     # A full log of every run lands in .cache/etc/ensure-*.log
-    emacs --batch \
+    "$EMACS" --batch \
         --eval "(setq user-emacs-directory \"$BACKPACK_DIR/\")" \
         --eval "(setq backpack-ensure-verbose $VERBOSE)" \
         -l "$BACKPACK_DIR/ensure.el"
@@ -62,7 +77,7 @@ elif [ "$ACTION" = "gc" ]; then
     echo "Backpack directory: $BACKPACK_DIR"
     echo ""
     # Run Emacs in batch mode with gc.el
-    emacs --batch \
+    "$EMACS" --batch \
         --eval "(setq user-emacs-directory \"$BACKPACK_DIR/\")" \
         --eval "(setq backpack-gc-dry-run $DRY_RUN)" \
         -l "$BACKPACK_DIR/gc.el"
@@ -117,7 +132,7 @@ elif [ "$ACTION" = "profile" ]; then
     fi
 
     STATUS=0
-    "${EMACS:-emacs}" "$@" >"$LOG" 2>&1 || STATUS=$?
+    "$EMACS" "$@" >"$LOG" 2>&1 || STATUS=$?
 
     if [ "$PROF_JSON" -eq 1 ]; then
         # JSON is written to a file by the child; stdout may contain terminal
@@ -161,7 +176,7 @@ elif [ "$ACTION" = "bench" ]; then
     echo "     set BACKPACK_BENCH_ITERATIONS=N to override the default sample count"
     echo ""
     # Run Emacs in batch mode with bench.el
-    emacs --batch \
+    "$EMACS" --batch \
         --eval "(setq user-emacs-directory \"$BACKPACK_DIR/\")" \
         -l "$BACKPACK_DIR/bench.el"
     exit $?
