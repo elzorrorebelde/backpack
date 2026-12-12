@@ -453,6 +453,15 @@ Looks in `custom-theme-load-path' first (built-in themes live in
                                 (locate-file name (list dir) '(".elc" ".el")))
                               (directory-files builds t "\\`[^.]"))))))))
 
+(defun backpack--frame-colors-usable-p (color)
+  "Non-nil if COLOR can be set on a graphical frame.
+TTY frames answer with the pseudo-colours \"unspecified-fg\" and
+\"unspecified-bg\" (a low-colour terminal says plain `unspecified'), which are
+not colour names.  Storing one of those paints every later graphical frame
+with `Undefined color' and no frame ever opens."
+  (and (stringp color)
+       (not (string-prefix-p "unspecified" color))))
+
 (defun backpack--frame-colors-store (theme background foreground)
   "Record BACKGROUND and FOREGROUND for THEME and mark it selected."
   (let* ((state (backpack--read-state-file backpack--frame-colors-file))
@@ -479,7 +488,8 @@ colours.  Anything the user already set there wins."
                      (cdr (assq (plist-get state :selected) themes)))))
     (when-let* ((background (plist-get colors :background))
                 (foreground (plist-get colors :foreground)))
-      (when (and (stringp background) (stringp foreground))
+      (when (and (backpack--frame-colors-usable-p background)
+                 (backpack--frame-colors-usable-p foreground))
         (dolist (pair (list (cons 'background-color background)
                             (cons 'foreground-color foreground)))
           (unless (assq (car pair) default-frame-alist)
@@ -493,9 +503,8 @@ cannot resolve."
   (when custom-enabled-themes
     (let ((background (ignore-errors (face-attribute 'default :background)))
           (foreground (ignore-errors (face-attribute 'default :foreground))))
-      (when (and (stringp background) (stringp foreground)
-                 (not (equal background "unspecified"))
-                 (not (equal foreground "unspecified")))
+      (when (and (backpack--frame-colors-usable-p background)
+                 (backpack--frame-colors-usable-p foreground))
         (backpack--frame-colors-store (car custom-enabled-themes)
                                       background foreground)))))
 

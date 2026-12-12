@@ -63,6 +63,21 @@
      (should (equal (alist-get 'background-color default-frame-alist) "#000000"))
      (should (equal (alist-get 'foreground-color default-frame-alist) "#ebdbb2")))))
 
+(ert-deftest backpack-frame-colors-test-apply-ignores-tty-pseudo-colours ()
+  "A state file painted by a TTY frame must not poison the next frame.
+TTY frames answer \"unspecified-fg\"/\"unspecified-bg\", and setting those on a
+graphical frame fails with `Undefined color', so no frame opens at all."
+  (backpack-frame-colors-test--with-file
+   (let ((default-frame-alist nil)
+         (backpack--gear '(:ui (theme doom-one))))
+     (backpack-frame-colors-test--write
+      '(:selected doom-one
+        :themes ((doom-one . (:background "unspecified-bg"
+                              :foreground "unspecified-fg")))))
+     (backpack--frame-colors-apply)
+     (should-not (alist-get 'background-color default-frame-alist))
+     (should-not (alist-get 'foreground-color default-frame-alist)))))
+
 (ert-deftest backpack-frame-colors-test-apply-without-state-changes-nothing ()
   (backpack-frame-colors-test--with-file
    (let ((default-frame-alist '((width . 80)))
@@ -114,6 +129,20 @@
      (cl-letf (((symbol-function 'face-attribute)
                 (lambda (_face attribute &optional _frame)
                   (if (eq attribute :background) "#282c34" "unspecified"))))
+       (backpack--frame-colors-record)))
+   (should-not (backpack--read-state-file backpack--frame-colors-file))))
+
+(ert-deftest backpack-frame-colors-test-record-skips-tty-pseudo-colours ()
+  "Recording from a TTY frame would store \"unspecified-fg\" as a real colour.
+That happens when the theme is enabled while the daemon has no graphical
+frame yet, and it breaks every frame created afterwards."
+  (backpack-frame-colors-test--with-file
+   (let ((custom-enabled-themes '(doom-one)))
+     (cl-letf (((symbol-function 'face-attribute)
+                (lambda (_face attribute &optional _frame)
+                  (if (eq attribute :background)
+                      "unspecified-bg"
+                    "unspecified-fg"))))
        (backpack--frame-colors-record)))
    (should-not (backpack--read-state-file backpack--frame-colors-file))))
 
