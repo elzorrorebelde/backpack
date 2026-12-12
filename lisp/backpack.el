@@ -373,10 +373,12 @@ Each entry maps a package symbol to a plist with :old-ref and :ref.")
 
 (defvar backpack--build-version-file
   (expand-file-name "build-version.eld" backpack-state-dir)
-  "File recording the Emacs version that built the installed packages.
-Byte and native compilation artifacts are tied to the building Emacs,
-so `backpack ensure' forces a rebuild when the recorded version differs
-from the variable `emacs-version'.")
+  "File recording the Emacs build that compiled the installed packages.
+Byte and native compilation artifacts are tied to the building Emacs, so
+`backpack ensure' forces a rebuild when the recorded build differs from the
+running one.  The identity is the `emacs-version' plus
+`system-configuration-features', because two builds of the same version (a
+PGTK build and an X11 build, say) do not produce interchangeable artifacts.")
 
 (defvar backpack--frame-colors-file
   (expand-file-name "theme-colors.eld" backpack-state-dir)

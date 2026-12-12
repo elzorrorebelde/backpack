@@ -272,17 +272,26 @@ argument (not `inhibit-message`, which would also hide warnings) and
 up-to-date grammars are only counted, not listed.  `--verbose` restores one
 line per file and per grammar; the log file always has the rest.
 
-Sync mode records the Emacs version that built the packages in
-`.cache/state/build-version.eld` (alongside `package-refs.eld`).  When it differs
-from `emacs-version` — or when the file is missing, so the first run after this
-feature was added rebuilds once — every recipe is forced through the compile
-steps (`backpack--recipe-force-rebuild-on-ref-change`) and the stale native
+Sync mode records the Emacs *build* that compiled the packages in
+`.cache/state/build-version.eld` (alongside `package-refs.eld`): the identity is
+`emacs-version` plus `system-configuration-features`, because two builds of the
+same version — a PGTK build and an X11 build of 31.1, say — do not produce
+interchangeable `.elc`/`.eln` artifacts.  When the identity differs — or when
+the file is missing, so the first run after this feature was added rebuilds
+once — every recipe is forced through the compile steps
+(`backpack--recipe-force-rebuild-on-ref-change`) and the stale native
 compilation units under `.cache/eln/` are deleted
 (`backpack--clear-native-compile-cache`).  This matters because `.elc`/`.eln`
 artifacts are tied to the building Emacs: a package byte-compiled by an older
 Emacs can inline `compat--*` helpers that the newer Emacs never defines (see
 the `compat` gear, which is declared unconditionally for this reason).  Normal
-startup only warns when the recorded version differs; it never rebuilds.
+startup only warns when the recorded build differs; it never rebuilds.
+
+`bin/backpack` resolves the Emacs to run from the *running daemon* when one is
+up (`emacsclient --eval '(expand-file-name invocation-name
+invocation-directory)'`), so `ensure` compiles with the same build that will
+load the artifacts; it falls back to `emacs` on `$PATH` when no daemon is
+running.  Set `EMACS=/path/to/emacs` to override.
 
 Elpaca itself is vendored in `base-packages/elpaca` but *runs* from a cached
 copy under `.cache/nonessentials/elpaca/sources/elpaca`, so updating the

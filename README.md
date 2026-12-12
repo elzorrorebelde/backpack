@@ -64,7 +64,7 @@ Some features are turned on by default if some gear is activated. To turn them o
 
 Please do the above. It helps speed up the initialization of Emacs and run functions that won't be called in a normal execution of Emacs. When running `backpack ensure` you are supposed to see the elpaca logging its progress, among many other things, and then Emacs exiting.
 
-You should also run `backpack ensure` after upgrading Emacs. Byte-compiled and natively-compiled artifacts are tied to the Emacs that produced them: a package compiled by an older Emacs can end up calling compatibility helpers that the newer Emacs no longer defines. Backpack records the Emacs version that built your packages in `.cache/state/build-version.eld`; when it differs from the running Emacs, `backpack ensure` rebuilds the packages and drops the stale native compilation cache, so a single `backpack ensure` is enough.
+You should also run `backpack ensure` after upgrading Emacs. Byte-compiled and natively-compiled artifacts are tied to the Emacs that produced them: a package compiled by an older Emacs can end up calling compatibility helpers that the newer Emacs no longer defines. Backpack records the Emacs build that compiled your packages in `.cache/state/build-version.eld` (the version plus the configure-time feature list, so two builds of the same version are told apart); when it differs from the running Emacs, `backpack ensure` rebuilds the packages and drops the stale native compilation cache, so a single `backpack ensure` is enough. `bin/backpack` picks the Emacs the running daemon uses, so the packages are compiled by the same build that loads them.
 
 ### Native modules in gear callbacks
 

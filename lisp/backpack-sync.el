@@ -454,13 +454,23 @@ Update the shared state file once after processing the whole queue."
 ;;; Build version registry
 
 (defvar backpack--build-version-mismatch 'unset
-  "Cached Emacs version check for the current package queue.
+  "Cached Emacs build check for the current package queue.
 `unset' means the check has not run yet in this session.")
 
+(defun backpack--build-identity ()
+  "Return a plist identifying the Emacs build that compiled the packages.
+`emacs-version' alone cannot tell two builds of the same version apart -- a
+PGTK build and an X11 build of 31.1, for instance -- and their `.elc' and
+`.eln' artifacts are not interchangeable.  `system-configuration-features'
+records the configure-time feature list, which differs between such builds."
+  (list :emacs-version emacs-version
+        :features system-configuration-features))
+
 (defun backpack--build-version-read ()
-  "Return the Emacs version recorded in `backpack--build-version-file'.
+  "Return the build identity recorded in `backpack--build-version-file'.
 Returns nil when the file is absent or unreadable, which callers treat as
-a version mismatch."
+a build mismatch.  State files written before `:features' was recorded come
+back without it, so they never match and force exactly one rebuild."
   (when (and backpack--build-version-file
              (file-exists-p backpack--build-version-file))
     (condition-case nil
@@ -469,36 +479,38 @@ a version mismatch."
           (let ((state (read (current-buffer))))
             (when (and (proper-list-p state)
                        (stringp (plist-get state :emacs-version)))
-              (plist-get state :emacs-version))))
+              (list :emacs-version (plist-get state :emacs-version)
+                    :features (plist-get state :features)))))
       (error nil))))
 
-(defun backpack--build-version-write (&optional version)
-  "Record VERSION, defaulting to the variable `emacs-version', as the build version."
+(defun backpack--build-version-write ()
+  "Record the current Emacs build identity in `backpack--build-version-file'."
   (unless backpack--build-version-file
     (error "Backpack build version file is not configured"))
   (make-directory (file-name-directory backpack--build-version-file) t)
   (with-temp-file backpack--build-version-file
     (insert ";; -*- lisp-data -*-\n")
-    (insert ";; Emacs version that built the installed packages.\n")
+    (insert ";; Emacs build that compiled the installed packages.\n")
     (insert ";; Auto-generated -- do not edit.\n")
-    (prin1 (list :emacs-version (or version emacs-version)) (current-buffer))
+    (prin1 (backpack--build-identity) (current-buffer))
     (insert "\n"))
   (setq backpack--build-version-mismatch 'unset))
 
 (defun backpack--build-version-changed-p ()
-  "Return non-nil when the packages were built by another Emacs version.
+  "Return non-nil when the packages were built by another Emacs build.
 A missing state file counts as a change so the first `backpack ensure'
 after this feature was added rebuilds everything once."
-  (not (equal (backpack--build-version-read) emacs-version)))
+  (not (equal (backpack--build-version-read) (backpack--build-identity))))
 
 (defun backpack--build-version-mismatch-p ()
-  "Return non-nil when packages must be rebuilt for a new Emacs version.
+  "Return non-nil when packages must be rebuilt for a new Emacs build.
 The check is cached for the current queue and logs a single message."
   (when (eq backpack--build-version-mismatch 'unset)
     (setq backpack--build-version-mismatch (backpack--build-version-changed-p))
     (when backpack--build-version-mismatch
-      (message "Backpack: packages were built with Emacs %s, rebuilding with %s"
-               (or (backpack--build-version-read) "unknown")
+      (message "Backpack: packages were built by a different Emacs build (%s), rebuilding with %s"
+               (or (plist-get (backpack--build-version-read) :emacs-version)
+                   "unknown")
                emacs-version)))
   backpack--build-version-mismatch)
 
@@ -733,11 +745,13 @@ This checks if the elpaca builds directory exists and has content."
        "Packages are not installed. Run 'backpack ensure' to install them."
        :warning))
     (let ((built-with (backpack--build-version-read)))
-      (when (and built-with (not (equal built-with emacs-version)))
+      (when (and built-with
+                 (not (equal built-with (backpack--build-identity))))
         (display-warning
          'backpack
-         (format "Packages were built with Emacs %s but this Emacs is %s. Run 'backpack ensure' to rebuild them."
-                 built-with emacs-version)
+         (format "Packages were built by a different Emacs build (%s) than the running one (%s). Run 'backpack ensure' to rebuild them."
+                 (or (plist-get built-with :emacs-version) "unknown")
+                 emacs-version)
          :warning)))))
 
 (defun backpack--activate-packages ()
