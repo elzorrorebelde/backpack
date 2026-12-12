@@ -962,6 +962,39 @@ Notes and limitations:
 - The user's `gear!` declaration is the single source of truth for what features
   are active. It is stored in `backpack--gear` at runtime.
 
+### First-Frame Colours (theme flash)
+
+The initial frame is created by Emacs *before* packages activate, and the
+theme only applies when its package does.  With nothing else in place the
+frame is born in the default light colours and turns dark ~0.3 s later.
+
+Backpack avoids that flash by remembering each theme's colours and painting
+the frame in advance:
+
+- `.cache/state/theme-colors.eld` holds
+  `(:selected THEME :themes ((THEME :background BG :foreground FG) ...))`.
+- `backpack--frame-colors-record` runs at the end of `backpack-finalize`
+  (theme already applied) and updates the entry for the enabled theme, so
+  every theme the user actually runs is remembered.
+- `backpack--frame-colors-apply` runs at the end of `backpack-start`, before
+  the frame exists, and pushes the colours into `default-frame-alist` for the
+  theme the `gear!` declaration selects (`backpack--selected-theme` walks the
+  gear plist looking for `(theme NAME)`).  Anything the user already set in
+  `default-frame-alist` wins.
+- `backpack ensure` also fills the entry for the selected theme, because a
+  batch session cannot resolve face colours but *can* read them from the
+  theme's face spec: `(get 'default 'theme-face)` exposes
+  `(:background "#282c34" :foreground "#bbc2cf")` after `load-theme`.  That
+  way the first startup after switching themes is already exact.
+
+Fallbacks: an unknown theme falls back to the last applied one (a themed
+frame rather than a white one), and the very first session has no state at
+all, so it flashes once and records itself.
+
+Do **not** try to load the theme before the frame instead: it works visually,
+but elpaca warns "doom-themes loaded before Elpaca activation"
+(`elpaca.el:1441`, unconditional), which breaks the zero-warnings rule.
+
 ### Font Configuration Helpers
 
 Emacs renders text through three faces, and users usually want a different font

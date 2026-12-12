@@ -51,6 +51,11 @@
 ;; Load all gears (which queues packages via :ensure)
 (backpack-load-gear-files)
 
+;; Precompute the colours of the theme the gear selects.  Batch sessions
+;; cannot resolve face colours, but the theme's spec still keeps them, so the
+;; next graphical startup can paint its first frame before the theme loads.
+(backpack--frame-colors-record-for-sync)
+
 ;;; Progress reporting during package installation
 
 (defvar backpack--last-progress-message nil

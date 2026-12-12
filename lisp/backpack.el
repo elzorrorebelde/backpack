@@ -45,6 +45,10 @@
 (when (string-match-p "HARFBUZZ" system-configuration-features)
   (push 'harfbuzz features))
 
+;; `cl-labels' and friends are used below; require it explicitly instead of
+;; relying on leaf or elpaca to have loaded it.
+(require 'cl-lib)
+
 ;; don't bother with native compilation if it's not functional
 (when (and (featurep 'native-compile)
            (not (native-comp-available-p)))
@@ -374,6 +378,146 @@ Byte and native compilation artifacts are tied to the building Emacs,
 so `backpack ensure' forces a rebuild when the recorded version differs
 from the variable `emacs-version'.")
 
+(defvar backpack--frame-colors-file
+  (expand-file-name "theme-colors.eld" backpack-state-dir)
+  "Colours of every theme Backpack has seen, keyed by theme name.
+
+The initial frame is created before packages activate, so the theme is not
+applied yet when its colours would be needed.  The values recorded here
+paint that frame in advance, which removes the flash of the default colours
+before the user's theme takes over.
+
+The file is a plist (:selected THEME :themes ((THEME :background BG
+:foreground FG) ...)).  `backpack ensure' also fills the entry for the theme
+the gear currently selects, so even the first startup after switching themes
+is exact.")
+
+(defun backpack--read-state-file (file)
+  "Read the single Lisp form in FILE, or nil when it is missing or broken."
+  (when (file-readable-p file)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (condition-case nil (read (current-buffer)) (error nil)))))
+
+(defun backpack--selected-theme ()
+  "Return the theme the user's `gear!' declaration selects, or nil.
+The declaration nests gears as `(GEAR FLAG...)', so walk it looking for a
+`theme' gear rather than assuming where the pouch put it."
+  (let (found)
+    (cl-labels ((walk (node)
+                  (when (and (consp node) (not found))
+                    (if (eq (car node) 'theme)
+                        (setq found (cadr node))
+                      (walk (car node))
+                      (walk (cdr node))))))
+      (walk backpack--gear))
+    found))
+
+(defun backpack--theme-face-colors (theme)
+  "Return (BG . FG) of THEME's `default' face, or nil.
+Works without a frame: `theme-face' keeps the face spec the theme installed,
+so a batch session (`backpack ensure') can read it.  The first branch with
+literal colours is the truecolour one; the low-colour branches say
+`unspecified' or use palette names, so they are skipped."
+  (let ((spec (alist-get theme (get 'default 'theme-face)))
+        result)
+    (cl-labels ((walk (node)
+                  (cond
+                   ((null node) nil)
+                   ((and (consp node)
+                         (stringp (plist-get node :background))
+                         (stringp (plist-get node :foreground)))
+                    (unless result (setq result node)))
+                   ((consp node)
+                    (walk (car node))
+                    (unless result (walk (cdr node)))))))
+      (walk spec))
+    (when result
+      (cons (plist-get result :background) (plist-get result :foreground)))))
+
+(defun backpack--theme-file (theme)
+  "Return the file that defines THEME, or nil.
+Looks in `custom-theme-load-path' first (built-in themes live in
+`etc/themes'), then in the elpaca build directory."
+  (let ((name (concat (symbol-name theme) "-theme")))
+    (or (locate-file name custom-theme-load-path '(".elc" ".el"))
+        (let ((builds (expand-file-name "elpaca/builds" backpack-nonessential-dir)))
+          (when (file-directory-p builds)
+            ;; `locate-file' gives the path; `seq-find' would return the
+            ;; directory it was handed, so map first and pick the result.
+            (seq-find #'identity
+                      (mapcar (lambda (dir)
+                                (locate-file name (list dir) '(".elc" ".el")))
+                              (directory-files builds t "\\`[^.]"))))))))
+
+(defun backpack--frame-colors-store (theme background foreground)
+  "Record BACKGROUND and FOREGROUND for THEME and mark it selected."
+  (let* ((state (backpack--read-state-file backpack--frame-colors-file))
+         (themes (assq-delete-all theme (plist-get state :themes)))
+         (new (list :selected theme
+                    :themes (cons (list theme :background background
+                                        :foreground foreground)
+                                  themes))))
+    (unless (equal new state)
+      (with-temp-file backpack--frame-colors-file
+        (insert ";; -*- mode: emacs-lisp; -*-\n")
+        (pp new (current-buffer))))))
+
+(defun backpack--frame-colors-apply ()
+  "Paint the next frame with the selected theme's colours.
+Runs before the initial frame exists, so `default-frame-alist' is the only
+way to influence it.  Falls back to the theme applied last time when the
+selected one has no entry yet, so the first frame is never the default
+colours.  Anything the user already set there wins."
+  (let* ((state (backpack--read-state-file backpack--frame-colors-file))
+         (themes (plist-get state :themes))
+         (theme (or (backpack--selected-theme) (plist-get state :selected)))
+         (colors (or (cdr (assq theme themes))
+                     (cdr (assq (plist-get state :selected) themes)))))
+    (when-let* ((background (plist-get colors :background))
+                (foreground (plist-get colors :foreground)))
+      (when (and (stringp background) (stringp foreground))
+        (dolist (pair (list (cons 'background-color background)
+                            (cons 'foreground-color foreground)))
+          (unless (assq (car pair) default-frame-alist)
+            (push pair default-frame-alist)))))))
+
+(defun backpack--frame-colors-record ()
+  "Remember the colours of the theme that is now enabled.
+`face-attribute' answers for the theme even without passing a frame, so this
+works right after activation.  Skips themes whose colours this session
+cannot resolve."
+  (when custom-enabled-themes
+    (let ((background (ignore-errors (face-attribute 'default :background)))
+          (foreground (ignore-errors (face-attribute 'default :foreground))))
+      (when (and (stringp background) (stringp foreground)
+                 (not (equal background "unspecified"))
+                 (not (equal foreground "unspecified")))
+        (backpack--frame-colors-store (car custom-enabled-themes)
+                                      background foreground)))))
+
+(defun backpack--frame-colors-record-for-sync ()
+  "Fill the state entry for the theme the gear selects, for `ensure'.
+Batch sessions cannot resolve face colours, but the theme's spec does keep
+them, so load the theme once and read them.  Best effort: if the theme's
+package is not installed yet, the next graphical session records it."
+  (let ((theme (backpack--selected-theme)))
+    (when theme
+      (let* ((state (backpack--read-state-file backpack--frame-colors-file))
+             (known (alist-get theme (plist-get state :themes))))
+        (unless known
+          (when-let* ((file (backpack--theme-file theme)))
+            (let ((dir (file-name-directory file)))
+              (add-to-list 'load-path dir)
+              (add-to-list 'custom-theme-load-path dir))
+            (condition-case nil
+                (progn
+                  (load-theme theme t)
+                  (when-let* ((colors (backpack--theme-face-colors theme)))
+                    (backpack--frame-colors-store theme (car colors) (cdr colors))))
+              (error nil))))))))
+
 (defvar backpack--elpaca-source-stamp-file
   (expand-file-name "elpaca-vendored.eld" backpack-state-dir)
   "File recording the vendored Elpaca sources copied into the cache.
@@ -577,6 +721,10 @@ The behavior depends on `backpack-mode':
         (define-advice startup--load-user-init-file (:before (&rest _) load-site-files 100)
           (funcall site-loader))
       (funcall site-loader)))
+  ;; Paint the first frame with the colours of the theme applied last time:
+  ;; the theme itself only loads once packages activate, after the frame.
+  (when (backpack-normal-mode-p)
+    (backpack--frame-colors-apply))
   (backpack--profile-mark "backpack-start-done")
   t)
 
@@ -593,6 +741,9 @@ The behavior depends on `backpack-mode':
   ;; those functions will run here, after all packages are ready.
   (run-hooks 'backpack-user-after-init-hook)
   (backpack--profile-mark "user-after-init")
+  ;; The theme (if any) has been applied by now; remember its colours so the
+  ;; next session can paint its first frame without a flash.
+  (backpack--frame-colors-record)
   ;; Startup keeps `gc-cons-threshold' at `most-positive-fixnum' (see
   ;; early-init.el) so the gear files and package activation do not pay for
   ;; garbage collection on the way to the first buffer; that was ~160 ms in
