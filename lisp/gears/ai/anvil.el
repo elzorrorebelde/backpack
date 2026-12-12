@@ -22,6 +22,13 @@ queue establishes and would otherwise flash the pool announcement."
       (apply orig args)))
   :setq
   (anvil-modules . '(worker eval org file host git proc fs emacs text clipboard data net))
+  ;; Cada worker es un daemon Emacs completo (~90 MB RSS).  El lane `batch'
+  ;; no tiene trabajo propio: con tamano 0 el clasificador degrada esas
+  ;; llamadas a `:write' (anvil-worker.el:408), asi que se ahorra un proceso
+  ;; sin perder capacidad.  El lane `read' baja a 1 porque el pool de 2 solo
+  ;; se justifica con lecturas concurrentes.
+  (anvil-worker-read-pool-size . 1)
+  (anvil-worker-batch-pool-size . 0)
   :custom
   (anvil-server-install-directory . `,(expand-file-name "anvil" backpack-nonessential-dir))
   :config
@@ -47,6 +54,14 @@ queue establishes and would otherwise flash the pool announcement."
     ;; Emacs is idle.  All three commands are autoloaded, so no `:require'.
     (unless (advice-member-p #'backpack--anvil-quiet-spawn 'anvil-worker-spawn)
       (advice-add 'anvil-worker-spawn :around #'backpack--anvil-quiet-spawn))
+    ;; `anvil-worker.el' solo hace `write-region ... 'append' sobre
+    ;; `anvil-worker.log'; nada lo rota.  Al arrancar, si paso de 1 MiB,
+    ;; se guarda una generacion anterior.
+    (let ((log (expand-file-name "anvil-worker.log" user-emacs-directory)))
+      (when (and (file-regular-p log)
+                 (> (file-attribute-size (file-attributes log))
+                    (* 1024 1024)))
+        (rename-file log (concat log ".1") t)))
     (unless (file-exists-p (expand-file-name "anvil-stdio.sh"
                                              anvil-server-install-directory))
       (anvil-server-install))
