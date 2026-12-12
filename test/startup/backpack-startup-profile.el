@@ -284,5 +284,18 @@ Regression test for `void-function cl-defun' breaking `backpack profile'."
           (should (equal "ok" output)))
       (kill-buffer buffer))))
 
+(ert-deftest test-backpack-startup-profile-keeps-cache-out-of-recentf ()
+  "Profile runs are Backpack's output, not recently visited files.
+`recentf' tracks whatever `find-file' opens, so a profile dump landed in
+\"Switch to:\" as a candidate the user can only delete."
+  :tags '(backpack startup-profile)
+  (require 'recentf)
+  (should (memq #'backpack--recentf-exclude-p recentf-exclude))
+  (should-not (recentf-include-p
+               (expand-file-name "etc/startup/startup-20261211-174445-cpu.eld"
+                                 backpack-cache-dir)))
+  (should (recentf-include-p
+           (expand-file-name "lisp/backpack.el" backpack-emacs-dir))))
+
 (provide 'backpack-startup-profile-tests)
 ;;; backpack-startup-profile.el ends here

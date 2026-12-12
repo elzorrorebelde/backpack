@@ -355,6 +355,19 @@ If anything is missing here, Backpack Emacs will work as normal.")
   (expand-file-name "state" backpack-cache-dir)
   "Location for files that carry state for some functionalities or packages.")
 
+(defun backpack--recentf-exclude-p (file)
+  "Non-nil if FILE is Backpack's own machine output.
+Nothing under `backpack-cache-dir' is written to be read back by hand:
+startup profiles, compiled grammars, elpaca builds, state files.  `recentf'
+tracks whatever `find-file' opens, so a profile dump shows up in the
+`Switch to:' prompt as a candidate the user can only delete.  Excluding the
+whole cache keeps that noise out without listing each artifact."
+  (string-prefix-p (expand-file-name backpack-cache-dir)
+                   (expand-file-name file)))
+
+(with-eval-after-load 'recentf
+  (add-to-list 'recentf-exclude #'backpack--recentf-exclude-p))
+
 (defvar backpack-tree-sitter-installation-dir
   (expand-file-name "tree-sitter" backpack-nonessential-dir)
   "Location for treesit to install compiled grammar.")
