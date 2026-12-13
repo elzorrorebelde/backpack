@@ -754,7 +754,9 @@ buffer edit, so the gear declares a `:native-module` callback
 -shared`) plus `pkg-config --cflags --libs enchant-2`.  The callback skips when
 the unit already exists and the ref did not change, and when the system already
 provides a module (distribution package, Nix `emacsWithPackages`, site-lisp):
-in both cases jinx never compiles anything at runtime.  It needs `cc` and
+in both cases jinx never compiles anything at runtime, and both skips stay
+silent: `bin/backpack ensure` only reports what it actually built, while
+`--verbose` prints the skip (same rule as the vterm and pele builders).  It needs `cc` and
 `pkg-config` with enchant's development headers, both declared with `:doctor`.
 The `-L` directories pkg-config supplies also become the module's RUNPATH
 through the Nix compiler wrapper, so it loads without `LD_LIBRARY_PATH`.

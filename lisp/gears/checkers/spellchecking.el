@@ -39,6 +39,14 @@ enchant without them is not possible."
              (plist-get result :stderr)))
     (split-string-and-unquote (string-trim (plist-get result :stdout)))))
 
+(defun backpack-gear--jinx-notice (format-string &rest args)
+  "Report FORMAT-STRING ARGS only in a verbose `backpack ensure' run.
+Skipping a module that is already there is not an action worth a console line:
+`bin/backpack ensure' is terse and only says what it changed (same rule as
+vterm's and pele's builders).  `--verbose' restores the detail."
+  (when (bound-and-true-p backpack-ensure-verbose)
+    (apply #'message format-string args)))
+
 (defun backpack-gear--compile-jinx-native-module (context)
   "Build jinx's dynamic module from CONTEXT during `backpack ensure'.
 Compiling here is what keeps the first interactive session from spawning a C
@@ -56,11 +64,12 @@ CONTEXT is Backpack's `:native-module' plist."
          (ref-changed (not (equal old-ref new-ref))))
     (cond
      ((and (not ref-changed) (file-exists-p destination))
-      (message "Backpack: jinx module is already built at %s" destination))
+      (backpack-gear--jinx-notice "Backpack: jinx module is already built at %s"
+                                  destination))
      ((and (not ref-changed)
            (backpack-gear--jinx-module-available-p module-name destination))
-      (message "Backpack: jinx module provided by the system at %s"
-               (locate-library module-name t)))
+      (backpack-gear--jinx-notice "Backpack: jinx module provided by the system at %s"
+                                  (locate-library module-name t)))
      ((not (file-exists-p source-file))
       (error "Jinx: %s not found; the package checkout looks incomplete"
              source-file))

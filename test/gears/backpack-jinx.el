@@ -29,6 +29,9 @@
 
 ;;; Fixtures
 
+(defvar backpack-ensure-verbose nil
+  "Declared here because `ensure.el' (which defines it) is not loaded by the suite.")
+
 (defvar backpack-jinx-test--calls nil
   "Processes requested through `backpack-process-call' during a test.")
 
@@ -239,6 +242,28 @@ asked for without running a real compilation."
                       (backpack-jinx-test--context source build))))))
       (delete-directory source t)
       (delete-directory build t))))
+
+(ert-deftest backpack-jinx-skips-quietly-unless-verbose ()
+  "A skip is not an action: the console stays quiet without `--verbose'."
+  (backpack-jinx-test--with-dirs
+   (lambda (source build)
+     (let ((destination (expand-file-name "jinx-mod.so" build))
+           (messages nil))
+       (with-temp-file destination
+         (insert "dummy"))
+       (cl-letf (((symbol-function 'locate-library) (lambda (&rest _) nil))
+                 ((symbol-function 'message)
+                  (lambda (format-string &rest args)
+                    (push (apply #'format format-string args) messages))))
+         (let ((backpack-ensure-verbose nil))
+           (backpack-gear--compile-jinx-native-module
+            (backpack-jinx-test--context source build)))
+         (should-not messages)
+         (let ((backpack-ensure-verbose t))
+           (backpack-gear--compile-jinx-native-module
+            (backpack-jinx-test--context source build))))
+       (should (= 1 (length messages)))
+       (should (string-match-p "already built" (car messages)))))))
 
 (provide 'backpack-jinx-test)
 ;;; backpack-jinx.el ends here
