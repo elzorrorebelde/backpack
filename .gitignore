@@ -42,4 +42,5 @@ compile_commands.json
 
 # notas de trabajo locales (no versionar)
 /plans/
+PLAN*.md
 /.mcp.json
