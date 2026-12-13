@@ -106,7 +106,9 @@ During `backpack ensure`, Backpack invokes that callback as the final Elpaca bui
 
 Callbacks should inspect the package source and use the supplied context to perform package-specific work. They can use `backpack-process-call` to run a program in a directory; it returns `:status`, `:stdout` and `:stderr` in a plist. All package-specific build logic stays in the gear; Backpack does not activate packages during ensure or implement special handling for individual packages. A callback error fails its Elpaca build entry. Callbacks are trusted Elisp and must not explicitly load or activate the package they are building.
 
-Package-specific setup instructions and implementation belong in the corresponding gear. The `mermaid` gear currently declares Pele's package and native-module callback; the callback implementation is still in progress.
+Package-specific setup instructions and implementation belong in the corresponding gear. Three gears declare callbacks today: `term/vterm` (vterm's C module, built with `cmake`), `editing/mermaid` (Pele's module, built with `make`) and `checkers/spellchecking` (jinx's module).
+
+The jinx callback is worth knowing about: jinx builds `jinx-mod.c` **lazily**, the first time it needs the module, and only when `locate-library` cannot already find a `jinx-mod.so`. Compiling there means running a C compiler in the middle of a buffer edit, so the gear precompiles it during `ensure` instead. It skips when the module is already built (and the package did not change) and when the system already provides one (a distribution package, Nix's `emacsWithPackages`, a site-lisp tree), because in both cases jinx never compiles anything at runtime. It needs `cc` and `pkg-config` with enchant's development headers.
 
 ### Finding out what is available in your Backpack
 

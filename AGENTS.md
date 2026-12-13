@@ -743,6 +743,22 @@ restores it.
 The side window routing uses `backpack--display-eldoc-side-window`, registered
 in `display-buffer-alist` for the `*eldoc*` buffer.
 
+#### spellchecking (checkers)
+
+`jinx` compiles `jinx-mod.c` **lazily**: its `jinx--load-module` runs the C
+compiler the first time the module is needed, and only when `locate-library`
+cannot find a `jinx-mod.so`.  That build would otherwise run in the middle of a
+buffer edit, so the gear declares a `:native-module` callback
+(`backpack-gear--compile-jinx-native-module`) that precompiles it during
+`backpack ensure`, mirroring jinx's own flags (`-I. -O2 -Wall -Wextra -fPIC
+-shared`) plus `pkg-config --cflags --libs enchant-2`.  The callback skips when
+the unit already exists and the ref did not change, and when the system already
+provides a module (distribution package, Nix `emacsWithPackages`, site-lisp):
+in both cases jinx never compiles anything at runtime.  It needs `cc` and
+`pkg-config` with enchant's development headers, both declared with `:doctor`.
+The `-L` directories pkg-config supplies also become the module's RUNPATH
+through the Nix compiler wrapper, so it loads without `LD_LIBRARY_PATH`.
+
 #### windows (os)
 
 The windows gear applies performance optimizations for GNU Emacs running natively
