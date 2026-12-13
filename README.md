@@ -68,6 +68,26 @@ You should also run `backpack ensure` after upgrading Emacs. Byte-compiled and n
 
 Every `backpack ensure` (and every `backpack gc`) also deletes native compilation trees this Emacs will never read: leftovers from other Emacs versions and from other builds of the same version, which otherwise pile up under `.cache/eln/` and `eln-cache/`. Use `bin/backpack gc --dry-run` to see what would be removed.
 
+### Native compilation
+
+When your Emacs was built with native compilation (`--with-native-compilation`) *and* `libgccjit` can be loaded, Backpack leaves Emacs' deferred (just-in-time) native compilation on, so a package is compiled the first time it is loaded. When either piece is missing, Backpack turns it off instead of letting Emacs warn once per file.
+
+To compile everything up front — the trade-off Doom describes as paying 20-50 minutes at install time to avoid the compilation storm in your first session — run:
+
+```sh
+bin/backpack ensure --aot            # compile what is stale, after installing
+bin/backpack ensure --aot -j 4       # with four parallel workers (default: all)
+```
+
+`--aot` is per-invocation and incremental: a second run only compiles the files whose unit is missing or older than their source, and it exits with status 1 if it was requested but could not fully succeed (including "this Emacs cannot compile natively"). The junk file list lives in one place, `backpack-native-compile-deny-list`, a list of regexps matched against the file name that Backpack applies to both deferred and ahead-of-time compilation, since Emacs honours its own deny list only for deferred compilation:
+
+```elisp
+;; in ~/.backpack.d/init.el, after the gear! declaration
+(setq backpack-native-compile-deny-list
+      (append backpack-native-compile-deny-list
+              '("/my-flaky-package/")))   ; whole package
+```
+
 ### Native modules in gear callbacks
 
 A gear can declare a `:native-module` callback on a Leaf block that has exactly one `:ensure` package. The callback must be a function symbol defined by the gear and accepts one argument, `context`:

@@ -43,7 +43,6 @@
 (defvar backpack--package-ref-state-file nil
   "Single `.eld' state file containing refs for all Elpaca packages.")
 
-(defvar comp-native-version-dir)
 (defvar backpack--build-version-file nil
   "`.eld' state file recording the Emacs version that built the packages.")
 
@@ -58,6 +57,8 @@
 (declare-function leaf-insert-list-before "leaf-keywords")
 
 (require 'backpack-platform)
+
+(require 'backpack-native-comp)
 
 (require 'subr-x)
 
@@ -457,21 +458,6 @@ Update the shared state file once after processing the whole queue."
 (defvar backpack--build-version-mismatch 'unset
   "Cached Emacs build check for the current package queue.
 `unset' means the check has not run yet in this session.")
-
-(defun backpack--eln-abi-dir ()
-  "Return the native compilation ABI directory of this Emacs, or nil.
-Emacs only looks for `.eln' units under `comp-native-version-dir' inside each
-entry of `native-comp-eln-load-path', so a unit outside that directory is
-never even considered.  The name cannot be derived from `emacs-version' plus
-`system-configuration-features': three builds of Emacs 31.1 share that feature
-string and still hash to three different ABI directories (31.1-0c082fbc,
-31.1-5112e9f7 and 31.1-61dc0820).  Emacs dumps the value, so reading it needs
-no `require'."
-  (let ((abi (and (boundp 'native-comp-eln-load-path)
-                  (bound-and-true-p comp-native-version-dir))))
-    (and (stringp abi)
-         (not (string-empty-p abi))
-         abi)))
 
 (defun backpack--build-identity ()
   "Return a plist identifying the Emacs build that compiled the packages.

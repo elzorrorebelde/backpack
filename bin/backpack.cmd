@@ -43,16 +43,80 @@ exit /b 1
 
 :ensure
 set "VERBOSE=nil"
-if "%FLAG%"=="--verbose" set "VERBOSE=t"
-if "%FLAG%"=="-v" set "VERBOSE=t"
+set "AOT=nil"
+set "JOBS=nil"
+shift
+:ensure_parse_args
+if "%~1"=="" goto :ensure_run
+if /I "%~1"=="--verbose" (
+    set "VERBOSE=t"
+    shift
+    goto :ensure_parse_args
+)
+if /I "%~1"=="-v" (
+    set "VERBOSE=t"
+    shift
+    goto :ensure_parse_args
+)
+if /I "%~1"=="--aot" (
+    set "AOT=t"
+    shift
+    goto :ensure_parse_args
+)
+if /I "%~1"=="-a" (
+    set "AOT=t"
+    shift
+    goto :ensure_parse_args
+)
+if /I "%~1"=="-j" goto :ensure_jobs
+if /I "%~1"=="--jobs" goto :ensure_jobs
+echo Error: unknown ensure flag '%~1'>&2
+echo Usage: backpack ensure [--verbose] [--aot] [-j N^|--jobs N]>&2
+exit /b 1
+
+:ensure_jobs
+if "%~2"=="" (
+    echo Error: %~1 requires a number>&2
+    echo Usage: backpack ensure [--verbose] [--aot] [-j N^|--jobs N]>&2
+    exit /b 1
+)
+set "JOBS=%~2"
+shift
+shift
+goto :ensure_parse_args
+
+:ensure_run
+if not "%JOBS%"=="nil" (
+    set "JOBS_NUM=%JOBS%"
+    set "JOBS_CHECK=%JOBS%"
+    set "JOBS_CHECK=!JOBS_CHECK:0=!"
+    set "JOBS_CHECK=!JOBS_CHECK:1=!"
+    set "JOBS_CHECK=!JOBS_CHECK:2=!"
+    set "JOBS_CHECK=!JOBS_CHECK:3=!"
+    set "JOBS_CHECK=!JOBS_CHECK:4=!"
+    set "JOBS_CHECK=!JOBS_CHECK:5=!"
+    set "JOBS_CHECK=!JOBS_CHECK:6=!"
+    set "JOBS_CHECK=!JOBS_CHECK:7=!"
+    set "JOBS_CHECK=!JOBS_CHECK:8=!"
+    set "JOBS_CHECK=!JOBS_CHECK:9=!"
+    if not "!JOBS_CHECK!"=="" (
+        echo Error: --jobs must be a positive number, got '%JOBS%'>&2
+        exit /b 1
+    )
+    if "!JOBS_NUM!"=="0" (
+        echo Error: --jobs must be a positive number, got '%JOBS%'>&2
+        exit /b 1
+    )
+)
 if "!VERBOSE!"=="t" (
     echo Backpack: Synchronizing packages ^(verbose^)...
 ) else (
     echo Backpack: Synchronizing packages...
 )
+if "!AOT!"=="t" echo Backpack: Ahead-of-time native compilation enabled.
 echo Backpack directory: %BACKPACK_DIR%
 echo.
-emacs --batch --eval "(setq user-emacs-directory \"%BACKPACK_DIR_FWD%/\")" --eval "(setq backpack-ensure-verbose !VERBOSE!)" -l "%BACKPACK_DIR_FWD%/ensure.el"
+emacs --batch --eval "(setq user-emacs-directory \"%BACKPACK_DIR_FWD%/\")" --eval "(setq backpack-ensure-verbose !VERBOSE!)" --eval "(setq backpack-ensure-aot !AOT! backpack-ensure-jobs !JOBS!)" -l "%BACKPACK_DIR_FWD%/ensure.el"
 exit /b %errorlevel%
 
 :gc
@@ -162,7 +226,9 @@ echo Error: missing argument>&2
 echo Usage: backpack ^<action^> [flags]>&2
 echo.>&2
 echo Available actions:>&2
-echo   ensure          Install and build all packages ^(without activation^)>&2
+echo   ensure [--verbose] [--aot] [-j N]>&2
+echo                   Install and build all packages ^(without activation^)>&2
+echo                   --aot natively compiles them ahead of time ^(last step^)>&2
 echo   gc [--dry-run]  Remove orphaned packages no longer needed>&2
 echo   bench           Run the Backpack benchmark suite ^(A/B vs :os windows^)>&2
 echo   profile [--tty] [--keep-open] [--json]>&2

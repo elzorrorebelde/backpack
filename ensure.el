@@ -36,6 +36,17 @@
 (defvar backpack-ensure-verbose nil
   "If non-nil, print one line per loaded file and per up-to-date grammar.")
 
+;; Ahead-of-time native compilation is opted into from the CLI
+;; (`bin/backpack ensure --aot'), which sets these before this file runs.
+(defvar backpack-ensure-aot nil
+  "If non-nil, natively compile the installed packages as the last step.")
+
+(defvar backpack-ensure-jobs nil
+  "Number of parallel native compilation workers, or nil for one per CPU.")
+
+(defvar backpack--ensure-exit-code 0
+  "Exit code for this run.  A failed `--aot' request turns it into 1.")
+
 (defvar backpack--ensure-log-file nil
   "File receiving a full copy of this run's messages, or nil.")
 
@@ -243,6 +254,23 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
 (when backpack--treesit-langs
   (backpack--install-treesit-grammars))
 
+;; Ahead-of-time native compilation comes last: a unit compiled from a stale
+;; `.elc' is worthless, so the packages must already be installed and built.
+;; The pass is incremental (it only queues files whose unit is missing or
+;; older than their sources), and packages that failed to build are left out.
+(when backpack-ensure-aot
+  (let ((failed-packages
+         (plist-get (backpack--get-package-status-summary) :failed-packages)))
+    (message "")
+    (if-let ((result (backpack-native-compile-aot backpack-ensure-jobs
+                                                  failed-packages)))
+        ;; Some units missing is a failure of the request, even though the
+        ;; rest of the run (installing, building, grammars) succeeded.
+        (when (plist-get result :failed)
+          (setq backpack--ensure-exit-code 1))
+      ;; Requested but unusable here (no libgccjit, no writable eln dir...).
+      (setq backpack--ensure-exit-code 1))))
+
 (message "Backpack synchronization complete.")
 
 ;; The console output is deliberately terse, so keep the whole run --
@@ -258,4 +286,7 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
     (write-region (point-min) (point-max) backpack--ensure-log-file nil 'quiet))
   (message "Backpack: full log in %s" backpack--ensure-log-file))
 
-(kill-emacs 0)
+(when (/= backpack--ensure-exit-code 0)
+  (message "Backpack: exiting with status %d" backpack--ensure-exit-code))
+
+(kill-emacs backpack--ensure-exit-code)

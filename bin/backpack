@@ -10,8 +10,10 @@ if [ -z "$ACTION" ]; then
     echo "Usage: $0 <action> [flags]" >&2
     echo "" >&2
     echo "Available actions:" >&2
-    echo "  ensure [--verbose]" >&2
+    echo "  ensure [--verbose] [--aot] [-j N]" >&2
     echo "                Install and build all packages (without activation)" >&2
+    echo "                --aot  natively compile them ahead of time (last step)" >&2
+    echo "                -j N   parallel native compilation workers" >&2
     echo "  gc [--dry-run] Remove orphaned packages no longer needed by configuration" >&2
     echo "  bench          Run the Backpack benchmark suite (A/B vs :os windows)" >&2
     echo "  profile [--tty] [--keep-open] [--json]" >&2
@@ -48,12 +50,58 @@ fi
 EMACS="${EMACS:-emacs}"
 
 if [ "$ACTION" = "ensure" ]; then
+    shift
     VERBOSE="nil"
-    if [ "$FLAG" = "--verbose" ] || [ "$FLAG" = "-v" ]; then
-        VERBOSE="t"
+    AOT="nil"
+    JOBS="nil"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --verbose|-v)
+                VERBOSE="t"
+                shift
+                ;;
+            --aot|-a)
+                AOT="t"
+                shift
+                ;;
+            -j|--jobs)
+                if [ $# -lt 2 ]; then
+                    echo "Error: $1 requires a number" >&2
+                    echo "Usage: $0 ensure [--verbose] [--aot] [-j N|--jobs N]" >&2
+                    exit 1
+                fi
+                JOBS="$2"
+                shift 2
+                ;;
+            --jobs=*)
+                JOBS="${1#--jobs=}"
+                shift
+                ;;
+            -j*)
+                JOBS="${1#-j}"
+                shift
+                ;;
+            *)
+                echo "Error: unknown ensure flag '$1'" >&2
+                echo "Usage: $0 ensure [--verbose] [--aot] [-j N|--jobs N]" >&2
+                exit 1
+                ;;
+        esac
+    done
+    case "$JOBS" in
+        nil) ;;
+        *[!0-9]*|0)
+            echo "Error: --jobs must be a positive number, got '$JOBS'" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$VERBOSE" = "t" ]; then
         echo "Backpack: Synchronizing packages (verbose)..."
     else
         echo "Backpack: Synchronizing packages..."
+    fi
+    if [ "$AOT" = "t" ]; then
+        echo "Backpack: Ahead-of-time native compilation enabled."
     fi
     echo "Backpack directory: $BACKPACK_DIR"
     echo ""
@@ -63,6 +111,7 @@ if [ "$ACTION" = "ensure" ]; then
     "$EMACS" --batch \
         --eval "(setq user-emacs-directory \"$BACKPACK_DIR/\")" \
         --eval "(setq backpack-ensure-verbose $VERBOSE)" \
+        --eval "(setq backpack-ensure-aot $AOT backpack-ensure-jobs $JOBS)" \
         -l "$BACKPACK_DIR/ensure.el"
     exit $?
 

@@ -67,23 +67,17 @@
         native-comp-warning-on-missing-source init-file-debug)
   (unless (boundp 'native-comp-deferred-compilation-deny-list)
     (defvaralias 'native-comp-deferred-compilation-deny-list 'native-comp-jit-compilation-deny-list))
-  (define-advice comp-effective-async-max-jobs (:before (&rest _) set-default-cpus)
-    (and (null comp-num-cpus)
-         (zerop native-comp-async-jobs-number)
-         (setq comp-num-cpus
-               (max 1 (/ (num-processors) (if noninteractive 1 4))))))
-  (define-advice comp-run-async-workers (:around (fn &rest args) dont-litter-tmpdir)
-    (let ((temporary-file-directory (expand-file-name "comp/" backpack-cache-dir)))
-      (make-directory temporary-file-directory t)
-      (apply fn args)))
+  ;; Deferred compilation is on when it is usable and off when it is not, and
+  ;; the same call installs `backpack-native-compile-deny-list' (the one
+  ;; exclusion list) plus the temp-file advice for whichever worker spawner the
+  ;; running Emacs defines: 29 has `comp-run-async-workers', 30+ renamed it to
+  ;; `comp--run-async-workers'.  Both the deny list variable and the spawner
+  ;; only exist once `comp'/`comp-run' are loaded, hence the hooks.
+  (backpack-native-compile-configure-jit)
   (with-eval-after-load 'comp
-    (require 'comp-run nil t)
-    (mapc (apply-partially #'add-to-list 'native-comp-deferred-compilation-deny-list)
-          (list "/seq-tests\\.el\\'"
-                "/emacs-jupyter.*\\.el\\'"
-                "/evil-collection-vterm\\.el\\'"
-                "/vterm\\.el\\'"
-                "/with-editor\\.el\\'"))))
+    (backpack-native-compile-configure-jit))
+  (with-eval-after-load 'comp-run
+    (backpack-native-compile-configure-jit)))
 
 ;;; Reduce unnecessary/unactionable warnings/logs
 (setq ad-redefinition-action 'accept)

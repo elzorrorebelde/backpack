@@ -25,4 +25,6 @@
 
 (load-file (expand-file-name "test/startup/backpack-startup-profile.el" backpack-emacs-dir))
 
+(load-file (expand-file-name "test/native-comp/backpack-native-comp.el" backpack-emacs-dir))
+
 (provide 'all-tests)

@@ -60,6 +60,7 @@ All live under `lisp/`:
 | `backpack-platform.el`    | Platform and system detection (OS, WSL)                                                                             |
 | `backpack-defaults.el`    | Sensible global defaults (native comp, security, file locations)                                                    |
 | `backpack-sync.el`        | Package synchronisation (elpaca install/build/activate, sync-mode form filtering, gc-mode advice)                   |
+| `backpack-native-comp.el` | Native compilation policy: available/usable predicates, exclusion list, `--aot` driver, 29/30 version shims         |
 | `backpack-gc.el`          | Orphaned package cleanup (`backpack-gc` command)                                                                    |
 | `backpack-treesit.el`     | Tree-sitter grammar declaration, installation, state tracking, and introspection                                   |
 | `backpack-email-utils.el` | `backpack/mu4e-easy-context` helper macro                                                                          |
@@ -92,6 +93,7 @@ emacs-backpack/
 │   ├── backpack-platform.el       # Platform and system detection (OS, WSL)
 │   ├── backpack-defaults.el       # Sensible global defaults (native comp, security, file locations)
 │   ├── backpack-sync.el           # Package synchronisation (elpaca install/build/activate)
+│   ├── backpack-native-comp.el    # Native compilation policy, exclusion list, `--aot' driver
 │   ├── backpack-gc.el             # Orphaned package cleanup
 │   ├── backpack-email-utils.el    # mu4e context helper
 │   ├── backpack-fonts.el          # `backpack-font!' macro (default/fixed/variable)
@@ -254,8 +256,8 @@ activation are guaranteed to run.
 ### Batch sync mode (`backpack ensure`)
 
 ```
-bin/backpack ensure [--verbose]        # Unix
-bin\backpack.cmd ensure [--verbose]    # Windows
+bin/backpack ensure [--verbose] [--aot] [-j N]        # Unix
+bin\backpack.cmd ensure [--verbose] [--aot] [-j N]    # Windows
  → emacs --batch -l ensure.el
     ├─ Sets backpack-mode to 'sync
     ├─ Loads backpack.el, user init.el
@@ -263,8 +265,9 @@ bin\backpack.cmd ensure [--verbose]    # Windows
     ├─ Waits for elpaca to install/build all packages
     ├─ Activates enable-on-sync packages (e.g., treesit-auto)
     ├─ Installs tree-sitter grammars
+    ├─ (--aot) Natively compiles the installed packages ahead of time
     ├─ Writes the full run to .cache/etc/ensure-YYYYMMDD-HHMMSS.log
-    └─ Exits
+    └─ Exits (status 1 when --aot was requested and did not fully succeed)
 ```
 
 Console output is terse: gear loading is silenced with `load`'s `NOMESSAGE`
@@ -325,6 +328,66 @@ the cached source and build directories (so files removed upstream cannot
 linger), copies `base-packages/elpaca` again, and byte-compiles it
 (`backpack--build-elpaca`).  Normal startup never refreshes; it only warns when
 the cached copy is behind the vendored sources.
+
+### Native compilation
+
+Backpack's native compilation policy lives in `lisp/backpack-native-comp.el`.
+Three things there are worth knowing before touching it.
+
+**Available vs usable.** Emacs only distinguishes the two in
+`comp-ensure-native-compiler` (every compiler entry point calls it):
+*available* is `(featurep 'native-compile)` (built with
+`--with-native-compilation`), *usable* is `(native-comp-available-p)`
+(libgccjit can be loaded at runtime).  A native-comp build on a host without
+libgccjit is available and useless.  Backpack adds the two conditions Emacs
+only reports later, as a warning per file: a known ABI directory
+(`comp-native-version-dir`, read without loading `comp`) and a writable
+`native-comp-eln-load-path` entry.  `backpack--native-comp-unusable-reason`
+returns the first blocker, `backpack-native-compile-usable-p` is its negation.
+
+**Deferred (JIT) compilation** is enabled when the feature is usable and
+disabled (`native-comp-jit-compilation` nil) when it is not, so an unusable
+Emacs does not emit one warning per loaded file.  This runs from
+`backpack-defaults.el` before the user's init file, which can still override
+it.  The job count is **not** touched: Emacs' default (zero, meaning half the
+processors) applies, which is also Doom's policy; `--aot` has its own `-j`.
+
+**The exclusion list** is `backpack-native-compile-deny-list`, a `defcustom`
+of regexps matched against the absolute file name (the shape of Emacs'
+`native-comp-jit-compilation-deny-list`, seeded with the same five entries
+Doom hardcodes).  It is appended to Emacs' deferred deny list *and* filters
+the AOT pass, because Emacs consults its own list only for deferred
+compilation (`native--compile-async-skip-p` checks it when `LOAD` is `late`).
+Match a directory (`"/vterm/"`) to exclude a whole package.
+
+**`backpack ensure --aot`** runs `backpack-native-compile-aot` as the last
+step, after Elpaca installed and built everything and after the treesit
+grammars.  It is incremental: it walks the elpaca builds directory, keeps
+files that have a `.elc` and are not denied/`test`/`obsolete`/`examples`,
+drops a unit that is missing, older than its `.el`, **or older than its
+`.elc`** (`comp--run-async-workers` only compares the `.el`, and the unit name
+does not change when the `.elc` is rebuilt, so a recompiled package would keep
+loading the previous unit forever), then queues the rest with
+`native-compile-async` and waits on `native-comp-async-all-done-hook` with the
+running counter as progress and a stall guard that drops dead workers.
+Failures are detected by re-checking each unit's existence afterwards, not by
+scraping logs, and they make the run exit with status 1.  Packages whose
+recipe failed in the same run are skipped.  `-j N` (or `--jobs N`) sets the
+worker count; the default is one per processor, Doom-style.
+
+**Version matrix.**  The async machinery moved between 29 and 30, and the two
+shims in the module are the only places that care:
+
+| Thing | 29.1 | 30.1+ |
+|---|---|---|
+| async runtime lives in | `comp.el` | `comp-run.el` |
+| running counter | `comp-async-runnings` | `comp--async-runnings` |
+| worker spawner | `comp-run-async-workers` | `comp--run-async-workers` |
+
+Advising only the 29 names (which is what Backpack used to do for the temp-file
+redirect) has no effect on 30+, and `native-compile-async` writes one temp file
+per unit, which a full AOT run can exhaust on tmpfs.  Both spawner names are
+advised after whichever library defines them loads.
 
 ### Garbage collection (`backpack gc`)
 
@@ -985,8 +1048,12 @@ Notes and limitations:
 ### General
 
 - All Emacs Lisp files use `lexical-binding: t`.
-- There are **no `defcustom` variables** in the project. Configuration is
-  entirely through the `gear!` / `gearp!` macro system.
+- There is exactly **one `defcustom`** in the project:
+  `backpack-native-compile-deny-list` (`lisp/backpack-native-comp.el`).
+  Everything else is configured through the `gear!` / `gearp!` macro system; the
+  exclusion list is a plain data list of file regexps whose broken entries are
+  an upstream property rather than a user preference, so the `gear!` DSL would
+  only add ceremony.
 - The user's `gear!` declaration is the single source of truth for what features
   are active. It is stored in `backpack--gear` at runtime.
 

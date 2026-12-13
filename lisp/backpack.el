@@ -554,6 +554,8 @@ snapshot of `base-packages/elpaca', so a submodule update only takes
 effect once the stamp stops matching and `backpack ensure' refreshes it.")
 
 ;; These modules depend on directory variables defined above
+(require 'backpack-native-comp)
+
 (require 'backpack-defaults)
 
 (require 'backpack-buffers)
@@ -769,6 +771,10 @@ The behavior depends on `backpack-mode':
   ;; those functions will run here, after all packages are ready.
   (run-hooks 'backpack-user-after-init-hook)
   (backpack--profile-mark "user-after-init")
+  ;; The user's init file has run by now, so it may have added entries to
+  ;; `backpack-native-compile-deny-list'; append them to Emacs' deferred deny
+  ;; list (idempotent, and a no-op until `comp'/`comp-run' has loaded).
+  (backpack-native-compile-install-deny-list)
   ;; The theme (if any) has been applied by now; remember its colours so the
   ;; next session can paint its first frame without a flash.
   (backpack--frame-colors-record)
