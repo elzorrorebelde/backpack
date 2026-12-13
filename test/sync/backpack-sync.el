@@ -615,5 +615,123 @@ ran.  The cache paths are redirected so no real cache is touched."
   (should (equal (backpack--format-final-progress 3 4 4)
                  "Installing packages... [3/4] Done!")))
 
+;;; Build identity and native compilation cache
+
+(defun backpack-sync-test--eln-version-dir (root name)
+  "Create a native compilation version directory NAME under cache ROOT.
+It holds one dummy unit so existence of the tree can be asserted."
+  (let ((dir (expand-file-name (concat name "/") root)))
+    (make-directory dir t)
+    (with-temp-file (expand-file-name "foo-0123abcd-0123abcd.eln" dir)
+      (insert "not a real unit"))
+    dir))
+
+(defun backpack-sync-test--call-with-eln-cache (fn)
+  "Call FN with ROOT bound to a throwaway `native-comp-eln-load-path'."
+  (let* ((root (make-temp-file "backpack-eln-" t))
+         (native-comp-eln-load-path (list root)))
+    (unwind-protect
+        (funcall fn root)
+      (delete-directory root t))))
+
+(ert-deftest backpack-sync-build-identity-records-native-abi-dir ()
+  "The recorded build identity names the native compilation ABI directory.
+`emacs-version' plus `system-configuration-features' cannot tell two builds of
+the same version apart, and Emacs only reads units from the ABI directory."
+  (skip-unless (backpack--eln-abi-dir))
+  (let ((identity (backpack--build-identity))
+        (description (backpack--build-identity-description
+                      (backpack--build-identity))))
+    (should (equal (plist-get identity :emacs-version) emacs-version))
+    (should (equal (plist-get identity :eln-dir) (backpack--eln-abi-dir)))
+    (should (string-match-p (regexp-quote (backpack--eln-abi-dir)) description))
+    (should (string-match-p (regexp-quote emacs-version) description)))
+  (should (equal "unknown" (backpack--build-identity-description nil))))
+
+(ert-deftest backpack-sync-build-version-without-eln-dir-forces-one-rebuild ()
+  "A state file written before `:eln-dir' existed never matches."
+  (skip-unless (backpack--eln-abi-dir))
+  (let* ((root (make-temp-file "backpack-state-" t))
+         (backpack--build-version-file
+          (expand-file-name "build-version.eld" root)))
+    (unwind-protect
+        (progn
+          (with-temp-file backpack--build-version-file
+            (insert ";; -*- lisp-data -*-\n")
+            (prin1 (list :emacs-version emacs-version
+                         :features system-configuration-features)
+                   (current-buffer)))
+          (should (backpack--build-version-changed-p))
+          (backpack--build-version-write)
+          (should-not (backpack--build-version-changed-p)))
+      (delete-directory root t))))
+
+(ert-deftest backpack-sync-clear-native-cache-keeps-only-current-abi-dir ()
+  "Trees of another version or another build of this version are removed."
+  (skip-unless (backpack--eln-abi-dir))
+  (backpack-sync-test--call-with-eln-cache
+   (lambda (root)
+     (let ((current (backpack-sync-test--eln-version-dir
+                     root (backpack--eln-abi-dir))))
+       (backpack-sync-test--eln-version-dir root "31.1-deadbeef")
+       (backpack-sync-test--eln-version-dir root "30.1-cafebabe")
+       ;; Names that are not version directories are never candidates.
+       (with-temp-file (expand-file-name "README" root)
+         (insert "keep me"))
+       (backpack--clear-native-compile-cache)
+       (should (file-directory-p current))
+       (should (file-exists-p
+                (expand-file-name "foo-0123abcd-0123abcd.eln" current)))
+       (should-not (file-exists-p (expand-file-name "31.1-deadbeef" root)))
+       (should-not (file-exists-p (expand-file-name "30.1-cafebabe" root)))
+       (should (file-exists-p (expand-file-name "README" root)))))))
+
+(ert-deftest backpack-sync-clear-native-cache-include-current-drops-own-units ()
+  "A forced rebuild also drops this ABI directory, because names persist."
+  (skip-unless (backpack--eln-abi-dir))
+  (backpack-sync-test--call-with-eln-cache
+   (lambda (root)
+     (let ((current (backpack-sync-test--eln-version-dir
+                     root (backpack--eln-abi-dir))))
+       (backpack--clear-native-compile-cache t)
+       (should-not (file-exists-p current))))))
+
+(ert-deftest backpack-sync-finalize-prunes-dead-caches-even-when-build-matches ()
+  "Pruning is unconditional; the identity is written only on a change."
+  (skip-unless (backpack--eln-abi-dir))
+  (backpack-sync-test--call-with-eln-cache
+   (lambda (root)
+     (let ((current (backpack-sync-test--eln-version-dir
+                     root (backpack--eln-abi-dir)))
+           (wrote nil))
+       (backpack-sync-test--eln-version-dir root "31.1-deadbeef")
+       (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+                 ((symbol-function 'backpack--build-version-mismatch-p)
+                  (lambda () nil))
+                 ((symbol-function 'backpack--build-version-write)
+                  (lambda () (setq wrote t))))
+         (backpack--finalize-build-version nil))
+       (should-not (file-exists-p (expand-file-name "31.1-deadbeef" root)))
+       (should (file-directory-p current))
+       (should-not wrote)))))
+
+(ert-deftest backpack-sync-finalize-clears-current-units-on-build-change ()
+  "A changed build clears this ABI directory and records the new identity."
+  (skip-unless (backpack--eln-abi-dir))
+  (backpack-sync-test--call-with-eln-cache
+   (lambda (root)
+     (let ((current (backpack-sync-test--eln-version-dir
+                     root (backpack--eln-abi-dir)))
+           (wrote nil))
+       (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+                 ((symbol-function 'backpack--build-version-mismatch-p)
+                  (lambda () t))
+                 ((symbol-function 'backpack--build-version-write)
+                  (lambda () (setq wrote t)))
+                 ((symbol-function 'elpaca-q<-elpacas) (lambda (_) nil)))
+         (backpack--finalize-build-version nil))
+       (should-not (file-exists-p current))
+       (should wrote)))))
+
 (provide 'backpack-sync-test)
 ;;; backpack-sync.el ends here

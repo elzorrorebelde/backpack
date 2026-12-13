@@ -274,18 +274,38 @@ line per file and per grammar; the log file always has the rest.
 
 Sync mode records the Emacs *build* that compiled the packages in
 `.cache/state/build-version.eld` (alongside `package-refs.eld`): the identity is
-`emacs-version` plus `system-configuration-features`, because two builds of the
-same version — a PGTK build and an X11 build of 31.1, say — do not produce
-interchangeable `.elc`/`.eln` artifacts.  When the identity differs — or when
-the file is missing, so the first run after this feature was added rebuilds
-once — every recipe is forced through the compile steps
-(`backpack--recipe-force-rebuild-on-ref-change`) and the stale native
-compilation units under `.cache/eln/` are deleted
-(`backpack--clear-native-compile-cache`).  This matters because `.elc`/`.eln`
-artifacts are tied to the building Emacs: a package byte-compiled by an older
-Emacs can inline `compat--*` helpers that the newer Emacs never defines (see
-the `compat` gear, which is declared unconditionally for this reason).  Normal
-startup only warns when the recorded build differs; it never rebuilds.
+`emacs-version`, `system-configuration-features` and the native compilation ABI
+directory (`comp-native-version-dir`, e.g. `31.1-61dc0820`).  The first two
+because two builds of the same version — a PGTK build and an X11 build of 31.1,
+say — do not produce interchangeable `.elc`/`.eln` artifacts; the ABI directory
+because it decides which `.eln` the running Emacs will even look at, and it
+differs between builds *with an identical feature list* (three Emacs 31.1
+builds here share the feature string and hash to `31.1-0c082fbc`,
+`31.1-5112e9f7` and `31.1-61dc0820`), so without it a rebuild silently stacks
+one more unusable cache tree per build.
+
+When the identity differs — or when the file is missing, so the first run
+after a field was added rebuilds once — every recipe is forced through the
+compile steps (`backpack--recipe-force-rebuild-on-ref-change`) and every native
+compilation tree, the current ABI directory included, is deleted
+(`backpack--clear-native-compile-cache` with INCLUDE-CURRENT).  This matters
+because `.elc`/`.eln` artifacts are tied to the building Emacs: a package
+byte-compiled by an older Emacs can inline `compat--*` helpers that the newer
+Emacs never defines (see the `compat` gear, which is declared unconditionally
+for this reason).  The ABI directory matters for the same reason from the
+other side: `comp-lookup-eln` finds a unit by *name*, so a stale unit survives
+a recompiled `.elc` unless the tree is removed.
+
+Pruning is not limited to a build change.  Every `ensure` (and every
+`backpack gc`) also removes native compilation trees whose directory name is
+anything but the current ABI directory — leftovers from other Emacs versions
+and from other builds of this one — because nothing ever reads them.  Only
+writable entries of `native-comp-eln-load-path` are touched (system-wide
+`/nix/store` or `/usr/share` trees are left alone) and only directories shaped
+like `31.1-61dc0820` are candidates, so a cache directory holding unrelated
+files is safe.  `backpack gc --dry-run` reports the trees and their size
+without deleting.  Normal startup only warns when the recorded build differs;
+it never rebuilds and never deletes.
 
 `bin/backpack` resolves the Emacs to run from the *running daemon* when one is
 up (`emacsclient --eval '(expand-file-name invocation-name
@@ -664,7 +684,6 @@ in `display-buffer-alist` for the `*eldoc*` buffer.
 
 The windows gear applies performance optimizations for GNU Emacs running natively
 on Windows. It is opt-in — users add `(gear! :os windows)` to their configuration.
-
 Settings applied (grouped by category):
 
 - **Process/subprocess**: `w32-pipe-read-delay` → 0, `w32-pipe-buffer-size` → 64KB,

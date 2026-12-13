@@ -164,9 +164,27 @@ Returns a list of orphaned package names."
     (format "%.2f KB" (/ bytes 1024.0)))
    (t (format "%d bytes" bytes))))
 
+(defun backpack--gc-native-compile-cache (&optional dry-run)
+  "Delete native compilation trees the running Emacs never reads.
+These are leftover from other Emacs versions and from other builds of this
+same version; see `backpack--native-comp-cache-dirs'.  With DRY-RUN only
+report them."
+  (let* ((dirs (backpack--native-comp-cache-dirs))
+         (size (cl-loop for dir in dirs
+                        sum (backpack--calculate-directory-size dir))))
+    (when dirs
+      (if dry-run
+          (message "Backpack GC: %d unusable native compilation cache tree(s) (%s) would be removed."
+                   (length dirs) (backpack--format-size size))
+        (backpack--clear-native-compile-cache)
+        (message "Backpack GC: Removed %d unusable native compilation cache tree(s), freed %s."
+                 (length dirs) (backpack--format-size size))))))
+
 ;;;###autoload
 (defun backpack-gc (&optional dry-run)
   "Remove orphaned packages that are no longer needed.
+Also drops the native compilation trees this Emacs cannot read, which other
+Emacs versions and other builds of this same version leave behind.
 If DRY-RUN is non-nil, only report what would be deleted without deleting."
   (setq backpack--queued-packages nil)
   (setq backpack--gc-mode t)
@@ -199,7 +217,8 @@ If DRY-RUN is non-nil, only report what would be deleted without deleting."
           (message "")
           (message "Backpack GC: Deleted %d orphaned package(s), freed %s."
                    (length orphaned)
-                   (backpack--format-size total-size)))))))
+                   (backpack--format-size total-size))))))
+  (backpack--gc-native-compile-cache dry-run))
 
 (provide 'backpack-gc)
 ;;; backpack-gc.el ends here

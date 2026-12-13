@@ -389,9 +389,13 @@ Each entry maps a package symbol to a plist with :old-ref and :ref.")
   "File recording the Emacs build that compiled the installed packages.
 Byte and native compilation artifacts are tied to the building Emacs, so
 `backpack ensure' forces a rebuild when the recorded build differs from the
-running one.  The identity is the `emacs-version' plus
-`system-configuration-features', because two builds of the same version (a
-PGTK build and an X11 build, say) do not produce interchangeable artifacts.")
+running one.  The identity is `emacs-version' plus
+`system-configuration-features' -- two builds of the same version (a PGTK
+build and an X11 build, say) do not produce interchangeable artifacts -- plus
+`comp-native-version-dir', the directory Emacs actually reads `.eln' units
+from.  That directory differs between builds even when the feature list does
+not, so recording it is what stops a rebuild from leaving an unusable cache
+tree behind.")
 
 (defvar backpack--frame-colors-file
   (expand-file-name "theme-colors.eld" backpack-state-dir)

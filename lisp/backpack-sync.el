@@ -43,6 +43,7 @@
 (defvar backpack--package-ref-state-file nil
   "Single `.eld' state file containing refs for all Elpaca packages.")
 
+(defvar comp-native-version-dir)
 (defvar backpack--build-version-file nil
   "`.eld' state file recording the Emacs version that built the packages.")
 
@@ -457,20 +458,48 @@ Update the shared state file once after processing the whole queue."
   "Cached Emacs build check for the current package queue.
 `unset' means the check has not run yet in this session.")
 
+(defun backpack--eln-abi-dir ()
+  "Return the native compilation ABI directory of this Emacs, or nil.
+Emacs only looks for `.eln' units under `comp-native-version-dir' inside each
+entry of `native-comp-eln-load-path', so a unit outside that directory is
+never even considered.  The name cannot be derived from `emacs-version' plus
+`system-configuration-features': three builds of Emacs 31.1 share that feature
+string and still hash to three different ABI directories (31.1-0c082fbc,
+31.1-5112e9f7 and 31.1-61dc0820).  Emacs dumps the value, so reading it needs
+no `require'."
+  (let ((abi (and (boundp 'native-comp-eln-load-path)
+                  (bound-and-true-p comp-native-version-dir))))
+    (and (stringp abi)
+         (not (string-empty-p abi))
+         abi)))
+
 (defun backpack--build-identity ()
   "Return a plist identifying the Emacs build that compiled the packages.
 `emacs-version' alone cannot tell two builds of the same version apart -- a
 PGTK build and an X11 build of 31.1, for instance -- and their `.elc' and
 `.eln' artifacts are not interchangeable.  `system-configuration-features'
-records the configure-time feature list, which differs between such builds."
+records the configure-time feature list, which differs between such builds,
+and `:eln-dir' (see `backpack--eln-abi-dir') records the native compilation
+ABI directory, which differs even when the feature list does not."
   (list :emacs-version emacs-version
-        :features system-configuration-features))
+        :features system-configuration-features
+        :eln-dir (backpack--eln-abi-dir)))
+
+(defun backpack--build-identity-description (identity)
+  "Return a short human-readable description of build IDENTITY.
+IDENTITY is a plist as returned by `backpack--build-identity', or nil."
+  (if (null (plist-get identity :emacs-version))
+      "unknown"
+    (format "Emacs %s, native ABI %s"
+            (plist-get identity :emacs-version)
+            (or (plist-get identity :eln-dir) "none"))))
 
 (defun backpack--build-version-read ()
   "Return the build identity recorded in `backpack--build-version-file'.
 Returns nil when the file is absent or unreadable, which callers treat as
-a build mismatch.  State files written before `:features' was recorded come
-back without it, so they never match and force exactly one rebuild."
+a build mismatch.  State files written before a field was added (first
+`:features', later `:eln-dir') come back without it, so they never match and
+force exactly one rebuild."
   (when (and backpack--build-version-file
              (file-exists-p backpack--build-version-file))
     (condition-case nil
@@ -480,7 +509,8 @@ back without it, so they never match and force exactly one rebuild."
             (when (and (proper-list-p state)
                        (stringp (plist-get state :emacs-version)))
               (list :emacs-version (plist-get state :emacs-version)
-                    :features (plist-get state :features)))))
+                    :features (plist-get state :features)
+                    :eln-dir (plist-get state :eln-dir)))))
       (error nil))))
 
 (defun backpack--build-version-write ()
@@ -509,9 +539,8 @@ The check is cached for the current queue and logs a single message."
     (setq backpack--build-version-mismatch (backpack--build-version-changed-p))
     (when backpack--build-version-mismatch
       (message "Backpack: packages were built by a different Emacs build (%s), rebuilding with %s"
-               (or (plist-get (backpack--build-version-read) :emacs-version)
-                   "unknown")
-               emacs-version)))
+               (backpack--build-identity-description (backpack--build-version-read))
+               (backpack--build-identity-description (backpack--build-identity)))))
   backpack--build-version-mismatch)
 
 (defun backpack--native-module-builder-for-recipe (recipe)
@@ -680,41 +709,80 @@ Returns a plist with :build set to activation-only steps for unbuilt packages."
 
 ;;; Native compilation cache
 
-(defun backpack--clear-native-compile-cache ()
-  "Delete this Emacs version's native compilation units.
-Only writable entries of `native-comp-eln-load-path' are touched, so
-system-wide read-only directories are left alone.  The units are
-regenerated on demand once the packages have been rebuilt."
-  (when (boundp 'native-comp-eln-load-path)
-    (let ((prefix (concat (regexp-quote emacs-version) "-")))
-      (dolist (dir (bound-and-true-p native-comp-eln-load-path))
-        (when (and (stringp dir)
-                   (file-directory-p dir)
-                   (file-writable-p dir))
-          (dolist (sub (directory-files dir t (concat "^" prefix)))
-            (when (and (file-directory-p sub)
-                       (not (file-symlink-p sub)))
-              (message "Backpack: removing stale native compilation cache %s" sub)
-              (condition-case err
-                  (delete-directory sub t)
-                (error
-                 (message "Backpack: could not remove %s: %s"
-                          sub (error-message-string err)))))))))))
+(defconst backpack--native-comp-dir-regexp
+  "\\`[0-9]+\\.[0-9.]*-[0-9a-f]+\\'"
+  "Shape of a native compilation version directory, e.g. `31.1-61dc0820'.
+Only names of this shape are candidates for deletion, so a cache directory
+holding unrelated files is never touched wholesale.")
+
+(defun backpack--native-comp-cache-dirs (&optional include-current)
+  "Return native compilation cache directories this Emacs cannot read.
+Only writable entries of `native-comp-eln-load-path' are inspected, so
+system-wide read-only directories are left alone, and only directories shaped
+like `backpack--native-comp-dir-regexp' are considered, so a cache directory
+holding anything else is never touched wholesale.
+
+A unit is looked up solely under `comp-native-version-dir', so a directory
+named anything else -- another Emacs version, or another build of this same
+version -- is dead weight.  With INCLUDE-CURRENT the current ABI directory is
+returned as well; see `backpack--clear-native-compile-cache' for when that is
+required."
+  (let ((current (backpack--eln-abi-dir)))
+    (cl-loop for dir in (and (boundp 'native-comp-eln-load-path)
+                             (bound-and-true-p native-comp-eln-load-path))
+             when (and (stringp dir)
+                       (file-directory-p dir)
+                       (file-writable-p dir))
+             append (cl-loop
+                     for sub in (directory-files
+                                 dir t backpack--native-comp-dir-regexp)
+                     when (and (file-directory-p sub)
+                               (not (file-symlink-p sub))
+                               (or include-current
+                                   (null current)
+                                   (not (string=
+                                         (directory-file-name sub)
+                                         (directory-file-name
+                                          (expand-file-name current dir))))))
+                     collect sub))))
+
+(defun backpack--clear-native-compile-cache (&optional include-current)
+  "Delete native compilation units this Emacs will never load.
+The candidates are `backpack--native-comp-cache-dirs', so the safety rules live
+there.  They are removed on every call, not only when the recorded build
+changed: they accumulate one more unusable tree per rebuild and are never read
+(see `backpack--eln-abi-dir').
+
+With INCLUDE-CURRENT also delete the current ABI directory, which is required
+when the packages themselves are recompiled: `comp-lookup-eln' resolves a unit
+by name only, so the previous `.eln' of a freshly rebuilt `.elc' would still be
+found and loaded."
+  (dolist (sub (backpack--native-comp-cache-dirs include-current))
+    (message "Backpack: removing unusable native compilation cache %s" sub)
+    (condition-case err
+        (delete-directory sub t)
+      (error
+       (message "Backpack: could not remove %s: %s"
+                sub (error-message-string err))))))
 
 (defun backpack--finalize-build-version (queue)
-  "Record the build Emacs version after QUEUE finishes.
-Drops stale native compilation units when the version changed, and only
-records the new version when no queued package failed, so a failed
-rebuild is retried on the next `backpack ensure'.
+  "Record the Emacs build after QUEUE finishes and prune dead `.eln' trees.
+Unusable native compilation caches are removed on every sync run, whether or
+not the build changed, so repeated `backpack ensure' runs never leave a tree
+that this Emacs cannot read behind.  When the build did change the current
+cache goes too, because the packages are recompiled and a stale unit would
+still be found by name; the new identity is recorded only when no queued
+package failed, so a failed rebuild is retried on the next `backpack ensure'.
 Called from `elpaca-queue-finish-functions' in sync mode."
-  (when (and (backpack-sync-mode-p)
-             (backpack--build-version-mismatch-p))
-    (backpack--clear-native-compile-cache)
-    (unless (cl-some (lambda (entry)
-                       (memq (elpaca<-status (cdr entry))
-                             '(failed error blocked)))
-                     (elpaca-q<-elpacas queue))
-      (backpack--build-version-write))))
+  (when (backpack-sync-mode-p)
+    (let ((changed (backpack--build-version-mismatch-p)))
+      (backpack--clear-native-compile-cache (and changed t))
+      (when (and changed
+                 (not (cl-some (lambda (entry)
+                                 (memq (elpaca<-status (cdr entry))
+                                       '(failed error blocked)))
+                               (elpaca-q<-elpacas queue))))
+        (backpack--build-version-write)))))
 
 ;;; Elpaca mode configuration
 
@@ -750,8 +818,8 @@ This checks if the elpaca builds directory exists and has content."
         (display-warning
          'backpack
          (format "Packages were built by a different Emacs build (%s) than the running one (%s). Run 'backpack ensure' to rebuild them."
-                 (or (plist-get built-with :emacs-version) "unknown")
-                 emacs-version)
+                 (backpack--build-identity-description built-with)
+                 (backpack--build-identity-description (backpack--build-identity)))
          :warning)))))
 
 (defun backpack--activate-packages ()
