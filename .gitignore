@@ -39,4 +39,7 @@ compile_commands.json
 .venv
 .direnv
 /.opencode/
+
+# notas de trabajo locales (no versionar)
+/plans/
 /.mcp.json
