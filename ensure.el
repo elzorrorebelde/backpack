@@ -259,7 +259,10 @@ EVENT is an `elpaca-event' struct from `elpaca--event-log'."
 ;; The pass is incremental (it only queues files whose unit is missing or
 ;; older than their sources), and packages that failed to build are left out.
 (when backpack-ensure-aot
-  (let ((failed-packages
+  ;; `--verbose' is what turns the compiler's own output on: without it the
+  ;; console keeps just the summary (and the failure list, if any).
+  (let ((backpack-native-compile-verbose backpack-ensure-verbose)
+        (failed-packages
          (plist-get (backpack--get-package-status-summary) :failed-packages)))
     (message "")
     (if-let ((result (backpack-native-compile-aot backpack-ensure-jobs

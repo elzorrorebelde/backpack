@@ -45,6 +45,8 @@
 
 (require 'subr-x)
 
+(declare-function backpack--clear-native-compile-cache "backpack-sync" (&optional include-current))
+
 (defvar backpack-cache-dir
   "Location of Backpack's runtime cache.")
 
@@ -212,6 +214,11 @@ still override it."
   "When non-nil, print one line per file queued for native compilation.
 `bin/backpack ensure --aot --verbose' sets this.")
 
+(defvar backpack--native-comp-env-file nil
+  "File recording the environment the `.eln' units were compiled in.
+Set by `backpack.el' next to the other state files, once the directory
+variables exist.")
+
 (defconst backpack--native-comp-skip-file-regexp
   "\\(?:/\\(?:tests?\\|obsolete\\|examples?\\)/\\|[-_]tests?\\.el\\'\\)"
   "Files excluded from ahead-of-time native compilation.
@@ -368,16 +375,19 @@ The name is a variable since Emacs 30 and a literal before that."
                   "*Native-compile-Log*")))
 
 (defun backpack--native-comp-flush-log ()
-  "Copy the compiler's worker output into `*Messages*'.
+  "Copy the compiler's worker output into `*Messages*' when verbose.
 Worker output lives in the compiler's own buffer, which disappears with the
 process, so `--verbose' copies it over: that is what makes the ensure log
-self-contained (a failed unit usually explains itself there, not in a warning)."
-  (when-let ((buffer (backpack--native-comp-log-buffer)))
-    (with-current-buffer buffer
-      (let ((text (string-trim
-                   (buffer-substring-no-properties (point-min) (point-max)))))
-        (unless (string-empty-p text)
-          (message "%s" text))))))
+self-contained (a failed unit usually explains itself there, not in a warning).
+Without `--verbose' the console stays terse; the buffer is dropped with the
+process, which is why failures are reported by name instead."
+  (when backpack-native-compile-verbose
+    (when-let ((buffer (backpack--native-comp-log-buffer)))
+      (with-current-buffer buffer
+        (let ((text (string-trim
+                     (buffer-substring-no-properties (point-min) (point-max)))))
+          (unless (string-empty-p text)
+            (message "%s" text)))))))
 
 (defconst backpack--native-comp-report-limit 10
   "How many failed files the summary prints; the rest stay in the log.")
@@ -399,6 +409,53 @@ self-contained (a failed unit usually explains itself there, not in a warning)."
                (- (length failed) backpack--native-comp-report-limit)))
     (unless backpack-native-compile-verbose
       (message "Backpack: re-run with --verbose to see the compiler output"))))
+
+(defun backpack--native-comp-env-fingerprint (directories)
+  "Return the fingerprint for compiling with DIRECTORIES on `load-path'.
+The set of directories is what decides which definition of a macro gets
+inlined, and is therefore what a unit is keyed to beyond its own timestamp."
+  (list :emacs-version emacs-version
+        :eln-dir (backpack--eln-abi-dir)
+        :directories (sort (delete-dups (mapcar #'directory-file-name directories))
+                           #'string<)))
+
+(defun backpack--native-comp-env-read ()
+  "Return the fingerprint recorded in `backpack--native-comp-env-file', or nil.
+A missing or unreadable file counts as a change, so the first pass on a machine
+compiles from scratch rather than trusting units of unknown provenance."
+  (when (and backpack--native-comp-env-file
+             (file-exists-p backpack--native-comp-env-file))
+    (condition-case nil
+        (with-temp-buffer
+          (insert-file-contents backpack--native-comp-env-file)
+          (let ((state (read (current-buffer))))
+            (when (and (proper-list-p state)
+                       (plist-get state :emacs-version))
+              state)))
+      (error nil))))
+
+(defun backpack--native-comp-env-write (fingerprint)
+  "Record FINGERPRINT as the environment the units were compiled in."
+  (unless backpack--native-comp-env-file
+    (error "Backpack native compilation environment file is not configured"))
+  (make-directory (file-name-directory backpack--native-comp-env-file) t)
+  (with-temp-file backpack--native-comp-env-file
+    (insert ";; -*- lisp-data -*-\n")
+    (insert ";; Environment the native compilation units were built in.\n")
+    (insert ";; Auto-generated -- do not edit.\n")
+    (prin1 fingerprint (current-buffer))
+    (insert "\n")))
+
+(defun backpack--native-comp-env-invalidate (fingerprint)
+  "Drop the current ABI units when FINGERPRINT differs from the recorded one.
+A unit compiled while a different definition of a dependency was loaded inlines
+that definition, and `backpack--native-comp-needs-unit-p' cannot see it (the
+unit is newer than its source and keeps its name).  Returns non-nil when units
+were dropped and FINGERPRINT was written."
+  (unless (equal (backpack--native-comp-env-read) fingerprint)
+    (backpack--clear-native-compile-cache t)
+    (backpack--native-comp-env-write fingerprint)
+    t))
 
 (defun backpack-native-compile-aot (&optional jobs skip-packages)
   "Natively compile the installed packages ahead of time.
@@ -422,10 +479,20 @@ printed, and `ensure' turns it into a failure), otherwise a plist with
     (let* ((start (float-time))
            (directories (backpack--native-comp-package-dirs skip-packages))
            (candidates (backpack--native-comp-candidates directories))
+           ;; Units inline the macro definitions that were loaded when they were
+           ;; compiled, so a change in which directories the workers see makes
+           ;; every existing unit suspect.  Check (and drop) before deciding
+           ;; what is stale, otherwise a dropped unit would be skipped.
+           (dropped
+            (backpack--native-comp-env-invalidate
+             (backpack--native-comp-env-fingerprint
+              (append (mapcar #'file-name-directory candidates) directories))))
            (stale (seq-filter #'backpack--native-comp-needs-unit-p candidates))
            (up-to-date (- (length candidates) (length stale)))
            (finished nil)
            (total (length stale)))
+      (when dropped
+        (message "Backpack: native compilation environment changed, rebuilding every unit"))
       (message "Backpack: %d file(s) to natively compile, %d already up to date"
                total up-to-date)
       (when stale

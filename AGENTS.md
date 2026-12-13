@@ -389,6 +389,24 @@ redirect) has no effect on 30+, and `native-compile-async` writes one temp file
 per unit, which a full AOT run can exhaust on tmpfs.  Both spawner names are
 advised after whichever library defines them loads.
 
+**Units inline their dependencies.**  A native compilation unit is built from
+the source while the workers are running, so every `defsubst' it uses is
+expanded with whatever definition was loaded *then* (this is why an Org 9.8.7
+`org-headline-re` inlined into `org-element`'s unit produced
+`rx '**' range error`: the form it generated, `(** 1 nil "*")`, has no valid
+range).  The unit's name and timestamp say nothing about that environment, so
+the freshness check (`backpack--native-comp-needs-unit-p`) cannot see it.  The
+pass therefore records a fingerprint of the directories it puts on `load-path`
+plus `emacs-version` and the ABI in `.cache/state/native-comp-env.eld`
+(`backpack--native-comp-env-*`); when it changes — or when the file is missing,
+so the first pass compiles from scratch — it drops every unit of the current
+ABI before queueing.  The price is one full recompile after a change in the
+package layout (`backpack--clear-native-compile-cache` with
+INCLUDE-CURRENT); incremental runs are unaffected.  A poisoned unit is
+otherwise impossible to notice: it loads (or fails) long after it was
+compiled, and only the files that *require* its library fail, which is why the
+symptom looked like 47 unrelated packages.
+
 ### Garbage collection (`backpack gc`)
 
 ```

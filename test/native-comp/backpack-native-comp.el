@@ -268,6 +268,7 @@ tree in by accident."
 (ert-deftest backpack-native-comp-aot-queues-stale-files-and-reports-failures ()
   "Only stale files are queued, and units that never appear count as failures."
   (let* ((root (make-temp-file "backpack-nc-aot-" t))
+         (backpack--native-comp-env-file (expand-file-name "env.eld" root))
          (builds (expand-file-name "builds/" root))
          (eln-dir (expand-file-name "eln/" root))
          (good (expand-file-name "pkg/good.el" builds))
@@ -307,6 +308,7 @@ tree in by accident."
 (ert-deftest backpack-native-comp-aot-skips-up-to-date-files ()
   "A second run with every unit present queues nothing."
   (let* ((root (make-temp-file "backpack-nc-aot2-" t))
+         (backpack--native-comp-env-file (expand-file-name "env.eld" root))
          (builds (expand-file-name "builds/" root))
          (eln-dir (expand-file-name "eln/" root))
          (file (expand-file-name "pkg/fake.el" builds))
@@ -351,6 +353,90 @@ wins the race: sync's own `defvar' is then a no-op and the AOT pass walks nil."
   (should (= 1 (backpack--native-comp-jobs 0.9)))
   (should (= (num-processors) (backpack--native-comp-jobs nil)))
   (should (= (num-processors) (backpack--native-comp-jobs 0))))
+
+
+;;; Deferred flush and environment stamp
+
+(ert-deftest backpack-native-comp-flush-log-honours-verbose ()
+  "The compiler log reaches the console only in `--verbose' runs."
+  (let* ((name (or (bound-and-true-p comp-async-buffer-name)
+                   "*Native-compile-Log*"))
+         (buffer (get-buffer-create name))
+         (messages nil))
+    (unwind-protect
+        (progn
+          (with-current-buffer buffer
+            (erase-buffer)
+            (insert "Compiling foo.el...\nError: boom\n"))
+          (cl-letf (((symbol-function 'message)
+                     (lambda (format-string &rest args)
+                       (push (apply #'format format-string args) messages))))
+            (let ((backpack-native-compile-verbose nil))
+              (backpack--native-comp-flush-log))
+            (should-not messages)
+            (let ((backpack-native-compile-verbose t))
+              (backpack--native-comp-flush-log)))
+          (should (= 1 (length messages)))
+          (should (string-match-p "Error: boom" (car messages))))
+      (kill-buffer buffer))))
+
+(ert-deftest backpack-native-comp-env-fingerprint-is-a-sorted-set ()
+  "Directory order and duplication do not change the fingerprint."
+  (should (equal (backpack--native-comp-env-fingerprint '("/b/" "/a" "/a/"))
+                 (backpack--native-comp-env-fingerprint '("/a" "/b"))))
+  (should (equal (plist-get (backpack--native-comp-env-fingerprint nil) :emacs-version)
+                 emacs-version)))
+
+(ert-deftest backpack-native-comp-env-invalidate-drops-units-on-change ()
+  "A new or changed environment drops the current units exactly once."
+  (let* ((dir (make-temp-file "backpack-nc-env-" t))
+         (backpack--native-comp-env-file (expand-file-name "env.eld" dir))
+         (clears 0)
+         (first (backpack--native-comp-env-fingerprint '("/a")))
+         (second (backpack--native-comp-env-fingerprint '("/b"))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'backpack--clear-native-compile-cache)
+                   (lambda (&optional _include-current) (cl-incf clears))))
+          (should (backpack--native-comp-env-invalidate first))
+          (should (= clears 1))
+          (should (equal (backpack--native-comp-env-read) first))
+          (should-not (backpack--native-comp-env-invalidate first))
+          (should (= clears 1))
+          (should (backpack--native-comp-env-invalidate second))
+          (should (= clears 2))
+          (should (equal (backpack--native-comp-env-read) second)))
+      (delete-directory dir t))))
+
+(ert-deftest backpack-native-comp-aot-stamps-the-environment ()
+  "The first pass wipes the units and records the environment; the next one does not."
+  (let* ((root (make-temp-file "backpack-nc-env-aot-" t))
+         (builds (expand-file-name "builds/" root))
+         (eln-dir (expand-file-name "eln/" root))
+         (backpack--native-comp-env-file (expand-file-name "env.eld" root))
+         (file (expand-file-name "pkg/fake.el" builds))
+         (clears 0))
+    (unwind-protect
+        (progn
+          (make-directory eln-dir t)
+          (backpack-native-comp-test--write
+           file ";;; x --- fixture -*- lexical-binding: t; -*-\n(provide 'x)\n")
+          (backpack-native-comp-test--write (concat file "c") "")
+          (let ((elpaca-builds-directory builds)
+                (native-comp-eln-load-path (list eln-dir)))
+            (cl-letf (((symbol-function 'backpack--native-comp-eln-file)
+                       (lambda (unit)
+                         (expand-file-name
+                          (concat (file-name-base unit) ".eln") eln-dir)))
+                      ((symbol-function 'native-compile-async)
+                       (lambda (_files) nil))
+                      ((symbol-function 'backpack--clear-native-compile-cache)
+                       (lambda (&optional _include-current) (cl-incf clears))))
+              (backpack-native-compile-aot)
+              (should (= clears 1))
+              (should (backpack--native-comp-env-read))
+              (backpack-native-compile-aot)
+              (should (= clears 1)))))
+      (delete-directory root t))))
 
 (provide 'backpack-native-comp-test)
 ;;; backpack-native-comp.el ends here

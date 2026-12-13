@@ -397,6 +397,16 @@ from.  That directory differs between builds even when the feature list does
 not, so recording it is what stops a rebuild from leaving an unusable cache
 tree behind.")
 
+(defvar backpack--native-comp-env-file
+  (expand-file-name "native-comp-env.eld" backpack-state-dir)
+  "File recording the environment the native compilation units were built in.
+A unit inlines whatever macro definitions were loaded when it was compiled
+(`defsubst's are expanded then, not when its `.elc' is built), so it is only
+valid for the dependency resolution that produced it, and neither its name nor
+its timestamp says anything about that.  Recording the directories the
+`--aot' pass puts on `load-path' lets a later run notice the change and drop
+the units instead of trusting them.")
+
 (defvar backpack--frame-colors-file
   (expand-file-name "theme-colors.eld" backpack-state-dir)
   "Colours of every theme Backpack has seen, keyed by theme name.
