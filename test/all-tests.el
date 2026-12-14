@@ -21,6 +21,8 @@
 
 (load-file (expand-file-name "test/gears/backpack-jinx.el" backpack-emacs-dir))
 
+(load-file (expand-file-name "test/gears/backpack-mu4e-pdf.el" backpack-emacs-dir))
+
 (load-file (expand-file-name "test/fonts/backpack-fonts.el" backpack-emacs-dir))
 
 (load-file (expand-file-name "test/startup/backpack-frame-colors.el" backpack-emacs-dir))

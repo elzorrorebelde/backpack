@@ -68,12 +68,82 @@
       (if (= year cyr)
           (format-time-string mu4e-headers-time-format date)
         (format-time-string mu4e-headers-date-format date))))
+  ;; RET on a MIME button runs `gnus-mm-display-part', which asks the
+  ;; mailcap for a viewer.  For application/pdf that resolves to
+  ;; `doc-view-mode' (it precedes `pdf-view-mode' in `mailcap-mime-data'
+  ;; and Lisp viewers are preferred over shell commands), and
+  ;; `mm-display-external' calls it on a file-less `*mm*' buffer holding
+  ;; the raw part -- which renders nothing and leaves the raw bytes on
+  ;; screen.  So PDF attachments are diverted here: pdf-tools when the
+  ;; pdf gear armed it, an external viewer otherwise.
+  (defun backpack/mu4e--pdf-part-p (handle)
+    "Non-nil when HANDLE is a PDF attachment that is not shown yet."
+    (and (not (mm-handle-displayed-p handle))
+         (let ((type (mm-handle-media-type handle)))
+           (and (stringp type)
+                (string-prefix-p "application/pdf" type)))))
+  (defun backpack/mu4e--pdf-attachment-file (handle)
+    "Write PDF HANDLE to a file and return its name.
+
+The file goes under `backpack-nonessential-dir', not into mu4e's own
+`mu4e--temp-dir': that directory is deleted when mu4e quits, and the
+per-view temporaries are deleted when the view buffer is killed, while
+a pdf-view buffer must keep its file around.  The name is derived from
+the attachment's, so pressing RET again reuses the same file."
+    (let* ((raw (mm-handle-filename handle))
+           (name (and raw
+                      (gnus-map-function mm-file-name-rewrite-functions
+                                         (file-name-nondirectory raw))))
+           (name (if (and (stringp name) (> (length name) 0))
+                     (replace-regexp-in-string "/" "-" name)
+                   "attachment.pdf"))
+           (name (if (string-suffix-p ".pdf" (downcase name))
+                     name
+                   (concat name ".pdf")))
+           (dir (expand-file-name "mu4e/attachments"
+                                  backpack-nonessential-dir))
+           (file (expand-file-name name dir)))
+      (unless (file-directory-p dir)
+        (make-directory dir t))
+      (mm-save-part-to-file handle file)
+      file))
+  (defun backpack/mu4e--show-pdf-attachment (handle)
+    "Open PDF HANDLE with pdf-tools, or externally when unavailable.
+
+pdf-tools is used when the pdf gear armed it (`backpack--pdf-tools-ready',
+i.e. the gear is enabled and `epdfinfo' was built); the visit goes
+through `auto-mode-alist' so the gear's lazy dispatcher
+(`backpack--pdf-view-dispatch') does the actual loading.  Note that
+`pdf-view-mode' is not autoloaded by pdf-tools, so it is `fboundp' only
+after the first PDF has been opened -- it cannot be part of this
+condition.  Otherwise the file is opened the way mu4e's own \"open\"
+MIME-part action does (`mu4e-view-open-program', xdg-open by default)."
+    (let ((file (backpack/mu4e--pdf-attachment-file handle)))
+      (if (bound-and-true-p backpack--pdf-tools-ready)
+          (progn
+            ;; The file is rewritten on every RET; a buffer already
+            ;; visiting it must not keep showing the previous contents.
+            (when-let* ((buf (find-buffer-visiting file)))
+              (with-current-buffer buf
+                (revert-buffer t t)))
+            (find-file-read-only file))
+        (mu4e--view-open-file file))))
+  (defun backpack/mu4e--enter-mime-part (orig handle)
+    "Show HANDLE on RET, opening PDF attachments with pdf-tools.
+
+Around `gnus-mm-display-part'.  Only PDF parts in a mu4e view buffer
+are diverted; everything else keeps Gnus' behaviour (ORIG)."
+    (if (and (derived-mode-p 'mu4e-view-mode)
+             (backpack/mu4e--pdf-part-p handle))
+        (backpack/mu4e--show-pdf-attachment handle)
+      (funcall orig handle)))
   :hook
   (mu4e-compose-mode-hook . backpack/mu4e-compose-goodies)
   (mu4e-quit-hook . backpack/mu4e-restore-window-configuration)
   :advice
   (:before mu4e backpack/mu4e-save-window-configuration)
   (:override mu4e~headers-human-date backpack/mu4e~headers-human-date)
+  (:around gnus-mm-display-part backpack/mu4e--enter-mime-part)
   :custom
   (gnus-article-date-headers            .       '(combined-local-lapsed))
   (mu4e-maildir                         .       "~/Maildir")

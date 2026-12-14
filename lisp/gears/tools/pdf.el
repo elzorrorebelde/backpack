@@ -26,6 +26,13 @@ package as failed instead of silently shipping a build without the binary."
                (string-trim (concat (or stdout "") "\n" (or stderr "")))))))
   (elpaca-continue e))
 
+(defvar backpack--pdf-tools-ready nil
+  "Non-nil when pdf-tools can be used in this session.
+
+Set by the pdf gear's `:config' once `epdfinfo' has been found
+executable; other gears (e.g. mu4e) ask this instead of redoing the
+detection.  Nil when the gear is disabled or the server is missing.")
+
 (defun backpack--pdf-view-dispatch ()
   "Open the current PDF buffer with pdf-tools, loading it on demand.
 
@@ -87,8 +94,11 @@ at `pdf-view-mode' for every later PDF."
     ;; because `pdf-tools-install-noverify' prepends its own entry to
     ;; `auto-mode-alist'.
     (if (file-executable-p pdf-info-epdfinfo-program)
-        (add-to-list 'auto-mode-alist
-                     '("\\.pdf\\'" . backpack--pdf-view-dispatch))
+        (progn
+          (add-to-list 'auto-mode-alist
+                       '("\\.pdf\\'" . backpack--pdf-view-dispatch))
+          (setq backpack--pdf-tools-ready t))
+      (setq backpack--pdf-tools-ready nil)
       (display-warning
        'backpack
        (format "epdfinfo not found at %s; run `backpack ensure' first"

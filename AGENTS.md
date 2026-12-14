@@ -827,6 +827,34 @@ Example user configuration:
 (gear! :ai (anvil ide state http browser)) ;; everything
 ```
 
+#### mu4e (email)
+
+Pressing `RET` on an `application/pdf` attachment opens it with **pdf-tools**
+when the `:tools pdf` gear is active and `epdfinfo` was built, and falls back to
+the external viewer otherwise (`mu4e--view-open-file`, i.e. `xdg-open` by
+default — the same path mu4e's own `open` MIME-part action takes). No flag is
+involved: the choice is `backpack--pdf-tools-ready`, the readiness flag the pdf
+gear sets in its `:config` (a `(fboundp 'pdf-view-mode)` guard would be wrong —
+pdf-tools does not autoload `pdf-view-mode`, so it is only `fboundp` after the
+first PDF has been opened).
+
+This is implemented by an advice on `gnus-mm-display-part` (the `gnus-callback`
+of every MIME button), active only for PDF parts in a `mu4e-view-mode` buffer
+and only while the part is not displayed. Relying on the mailcap instead does
+not work: `mailcap-mime-data` lists `doc-view-mode` before `pdf-view-mode`, and
+since Lisp viewers are preferred over shell commands and the alist order is
+kept, `doc-view-mode` wins. `mm-display-external` then calls it in a `*mm*`
+buffer that holds the raw part and has no `buffer-file-name`, so nothing is
+rendered and the raw PDF bytes are what the user sees.
+
+The part is written to `backpack-nonessential-dir/mu4e/attachments/<name>.pdf`
+(not mu4e's own `mu4e--temp-dir`, which is deleted when mu4e quits and whose
+per-view temporaries go when the view buffer is killed — a `pdf-view` buffer
+needs its file to stay). The name is stable, so pressing `RET` twice reuses the
+same file; a buffer already visiting it is reverted first. The gear mu4e never
+`require`s pdf-tools: the visit goes through `auto-mode-alist`, so the pdf
+gear's lazy dispatcher (`backpack--pdf-view-dispatch`) does the loading.
+
 ## Naming Conventions
 
 | Pattern         | Example                                     | Usage                                      |
