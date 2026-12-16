@@ -67,6 +67,116 @@ languages we cannot use anyway."
      (dolist (lang ',langs)
        (cl-pushnew lang backpack--treesit-langs))))
 
+;;; Missing grammar guidance
+;;
+;; Grammars are installed by `backpack ensure', never on demand while
+;; visiting a file.  Emacs 31 prompts to install a missing grammar via
+;; `treesit-ensure-installed' (controlled by
+;; `treesit-auto-install-grammar'); earlier Emacs versions emit a verbose
+;; warning from `treesit-ready-p'.  Backpack replaces both behaviours with
+;; a single echo-area warning naming the gear that declares the grammar,
+;; so the user knows what to enable in `gear!'.
+
+(defvar backpack--treesit-warned-langs nil
+  "Tree-sitter languages already reported as missing in this session.
+Used to avoid repeating the echo-area warning on every refontification.")
+
+(defconst backpack--treesit-language-gear-alist
+  '((bash . shell)
+    (shell . shell)
+    (sh . shell)
+    (jsdoc . javascript)
+    (javascript . javascript)
+    (tsx . typescript)
+    (markdown-inline . markdown)
+    (gomod . go)
+    (gowork . go)
+    (doxygen . java)
+    (regex . clojure)
+    (hyprlang . hyprland))
+  "Alist mapping tree-sitter language symbols to the gear that declares them.
+Only languages whose gear name cannot be derived from the language
+name itself need an entry here; see `backpack--treesit-language-gear'.")
+
+(defun backpack--treesit-language-gear (lang)
+  "Return the editing gear that provides tree-sitter grammar LANG, or nil."
+  (or (alist-get lang backpack--treesit-language-gear-alist)
+      (let ((gear (intern (symbol-name lang))))
+        (when (and (boundp 'backpack--gear-files)
+                   (member (format "editing/%s" gear) backpack--gear-files))
+          gear))))
+
+(defun backpack--treesit-gear-enabled-p (gear)
+  "Return non-nil when editing GEAR is enabled in the current configuration."
+  (and gear (eval `(gearp! :editing ,gear))))
+
+(defun backpack--treesit--missing-grammar-message (lang)
+  "Return the echo-area message for a missing tree-sitter grammar LANG."
+  (let ((gear (backpack--treesit-language-gear lang)))
+    (cond
+     ((null gear)
+      (format "Backpack: tree-sitter grammar `%s' is not installed; run `bin/backpack ensure' after enabling a gear that declares it"
+              lang))
+     ((backpack--treesit-gear-enabled-p gear)
+      (format "Backpack: tree-sitter grammar `%s' is not installed; run `bin/backpack ensure' to build it (gear `%s' is enabled)"
+              lang gear))
+     (t
+      (format "Backpack: tree-sitter grammar `%s' is not installed; enable the `%s' gear in `gear!' and run `bin/backpack ensure' to fontify it"
+              lang gear)))))
+
+(defun backpack--treesit-warn-missing-grammar (lang)
+  "Show a one-time echo-area warning about missing tree-sitter grammar LANG.
+The warning tells the user which gear to enable (or that `backpack
+ensure' must build the grammar).  `inhibit-message' is rebound so
+mode harvesters (e.g. `markdown-ts-mode') cannot hide the message."
+  (unless (memq lang backpack--treesit-warned-langs)
+    (push lang backpack--treesit-warned-langs)
+    (let ((inhibit-message nil))
+      (message "%s" (propertize (backpack--treesit--missing-grammar-message lang)
+                                 'face 'warning)))))
+
+(defun backpack--treesit-ensure-installed-advice (orig-fun lang)
+  "Return non-nil when grammar LANG is available, warning otherwise.
+Prevents `treesit-ensure-installed' from prompting to install a
+grammar at runtime; grammars are managed by `backpack ensure'."
+  (cond
+   ((not (backpack-treesit-available-p))
+    (funcall orig-fun lang))
+   ((treesit-language-available-p lang)
+    (funcall orig-fun lang))
+   (t
+    (backpack--treesit-warn-missing-grammar lang)
+    nil)))
+
+(defun backpack--treesit-ready-p-advice (orig-fun language &optional quiet)
+  "Wrap `treesit-ready-p' to suggest the gear for a missing grammar.
+Delegates to ORIG-FUN unless warnings were requested and at least
+one LANGUAGE grammar is unavailable; in that case the built-in
+verbose warning is replaced by Backpack's echo-area message naming
+the gear that provides the grammar."
+  (let ((langs (if (consp language) language (list language))))
+    (if (or quiet
+            (not (backpack-treesit-available-p))
+            (cl-every #'treesit-language-available-p langs))
+        (funcall orig-fun language quiet)
+      (let ((result (funcall orig-fun language t)))
+        (if result
+            result
+          (dolist (lang langs)
+            (unless (treesit-language-available-p lang)
+              (backpack--treesit-warn-missing-grammar lang)))
+          nil)))))
+
+(when (fboundp 'treesit-ensure-installed)
+  (advice-add 'treesit-ensure-installed :around
+              #'backpack--treesit-ensure-installed-advice
+              '((name . backpack--treesit-ensure-installed))))
+
+(when (fboundp 'treesit-ready-p)
+  (advice-add 'treesit-ready-p :around
+              #'backpack--treesit-ready-p-advice
+              '((name . backpack--treesit-ready-p))))
+
 (defun backpack--plist-remove (plist key)
   "Return a copy of PLIST with KEY (and its value) removed.
 If KEY appears more than once only the first occurrence is removed."

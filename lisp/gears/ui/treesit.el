@@ -27,9 +27,14 @@ in the default location \(<user-emacs-directory>/tree-sitter/\)."
                  (funcall orig-fun lang (or out-dir backpack-tree-sitter-installation-dir))
                (funcall orig-fun lang))))
   :init
-  ;; In normal mode, don't auto-install - grammars should already be installed from sync
-  ;; In sync mode, allow prompting (though we control installation via backpack)
-  (setq treesit-auto-install (if (backpack-normal-mode-p) nil 'prompt))
+  ;; Grammars are installed by `backpack ensure', never at runtime.
+  ;; Disable both treesit-auto's install prompt and Emacs 31's
+  ;; `treesit-auto-install-grammar'.  When a grammar is missing,
+  ;; Backpack's treesit advices show an echo-area warning naming the
+  ;; gear to enable instead of prompting the user.
+  (setq treesit-auto-install nil)
+  (when (boundp 'treesit-auto-install-grammar)
+    (setq treesit-auto-install-grammar 'never))
   :config
   ;; Set treesit-auto-langs to only the languages declared by enabled gears
   (when backpack--treesit-langs
