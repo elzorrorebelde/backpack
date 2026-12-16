@@ -234,6 +234,12 @@ returns the expected language."
                            :content "<script>let count = 0;</script>\n"
                            :treesit svelte)
 
+(backpack-e2e-treesit-test shell
+                           :gear (shell)
+                           :file "script.sh"
+                           :content "#!/bin/sh\necho hello\n"
+                           :treesit bash)
+
 ;; clojure-ts-mode requires Emacs 30+; skip on older versions.
 (when (> emacs-major-version 29)
   (backpack-e2e-treesit-test clojure

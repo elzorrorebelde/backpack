@@ -875,6 +875,7 @@ The behavior depends on `backpack-mode':
     "editing/rust"
     "editing/sass"
     "editing/scss"
+    "editing/shell"
     "editing/svelte"
     "editing/terraform"
     "editing/toml"
