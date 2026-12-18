@@ -131,7 +131,25 @@
   :url "https://github.com/org-noter/org-noter"
   :when (gearp! :editing org noter)
   :after org
-  :ensure (org-noter :ref "525f978cbc9cec3f2c1e23dbc3388c670667cb80" :host github :repo "org-noter/org-noter"))
+  :ensure (org-noter :ref "525f978cbc9cec3f2c1e23dbc3388c670667cb80" :host github :repo "org-noter/org-noter")
+  ;; `:setq' expands to plain `setq', not `customize-set-variable', so it
+  ;; does not load org-noter (or pdf-tools through org-noter-pdf) at startup.
+  ;; With `:after org' it runs once Org is available, before the first session.
+  :setq
+  ;; Drop nov/djvu from the defaults: Backpack has no gears for those
+  ;; packages, so keeping them only produces missing-package messages
+  ;; when org-noter loads. pdf-view-mode and text highlighting are
+  ;; only enabled when the `:tools pdf' gear provides pdf-tools
+  ;; (without it, `org-noter-highlight-selected-text' would call the
+  ;; void `pdf-view-active-region-p' when inserting notes in
+  ;; doc-view).
+  (org-noter-supported-modes             . `,(if (gearp! :tools pdf)
+                                     '(doc-view-mode pdf-view-mode)
+                                   '(doc-view-mode)))
+  (org-noter-auto-save-last-location     . t)
+  (org-noter-default-notes-file-names    . '("notes.org" "Notes.org"))
+  (org-noter-separate-notes-from-heading . t)
+  (org-noter-highlight-selected-text     . `,(and (gearp! :tools pdf) t)))
 
 (leaf org-appear
   :doc "toggle hidden Org mode element parts on cursor hover"
