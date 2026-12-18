@@ -128,10 +128,10 @@
 
 (leaf org-noter
   :doc "a synchronized, Org-mode, document annotator"
-  :url "https://github.com/weirdNox/org-noter"
+  :url "https://github.com/org-noter/org-noter"
   :when (gearp! :editing org noter)
   :after org
-  :ensure (org-noter :ref "9ead81d42dd4dd5074782d239b2efddf9b8b7b3d" :host github :repo "weirdNox/org-noter"))
+  :ensure (org-noter :ref "525f978cbc9cec3f2c1e23dbc3388c670667cb80" :host github :repo "org-noter/org-noter"))
 
 (leaf org-appear
   :doc "toggle hidden Org mode element parts on cursor hover"
