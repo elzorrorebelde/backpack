@@ -30,5 +30,7 @@ Credit: keybindings and indicator setup adapted from chiply/.zetta.d"
   :doc "integration between embark and consult"
   :when (and (gearp! :completion embark)
              (not (gearp! :completion -consult)))
-  :ensure nil ;; ships with embark
-  :after (embark consult))
+  :ensure (embark-consult :ref "87e53827cf6659dcc4ac4e54be9af34aeca44f6e")
+  :after (embark consult)
+  :config
+  (require 'embark-consult))
