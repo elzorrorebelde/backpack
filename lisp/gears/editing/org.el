@@ -124,7 +124,7 @@
            (lambda (&rest _)
              (unless (backpack--org-roam-check-directory)
                (user-error "`org-roam-directory' not set or does not exist, please set it in your private configuration"))))
-  :hook (after-init-hook .  org-roam-db-autosync-mode))
+  :global-minor-mode org-roam-db-autosync-mode)
 
 (leaf org-noter
   :doc "a synchronized, Org-mode, document annotator"
