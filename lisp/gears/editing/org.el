@@ -150,7 +150,7 @@
   (org-noter-default-notes-file-names    . '("notes.org" "Notes.org"))
   (org-noter-separate-notes-from-heading . t)
   (org-noter-highlight-selected-text     . `,(and (gearp! :tools pdf) t))
-  :config
+  :defer-config
   (when (gearp! :editing org roam)
     (org-noter-enable-org-roam-integration)))
 
