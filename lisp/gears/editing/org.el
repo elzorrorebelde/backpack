@@ -111,7 +111,22 @@
     (and (stringp org-roam-directory)
          (not (string-empty-p (string-trim org-roam-directory)))
          (file-directory-p (expand-file-name org-roam-directory))))
+  (defun backpack--org-roam-strip-comments (s)
+    "Like `org-roam-strip-comments', but inside an Org buffer.
+`org-at-comment-p' calls `org-element-at-point', which warns in
+non-Org buffers; Org-roam's version runs in a plain `with-temp-buffer'."
+    (with-temp-buffer
+      (delay-mode-hooks (org-mode))
+      (insert s)
+      (goto-char (point-min))
+      (while (not (eobp))
+        (if (org-at-comment-p)
+            (delete-region (line-beginning-position)
+                           (progn (forward-line) (point)))
+          (forward-line)))
+      (buffer-string)))
   :advice
+  (:override org-roam-strip-comments backpack--org-roam-strip-comments)
   (:around org-roam-db-autosync-mode
            (lambda (orig-fun arg &rest args)
              (if (and (or (null arg)
