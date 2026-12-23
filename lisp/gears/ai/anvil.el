@@ -5,7 +5,7 @@
   :url "https://github.com/zawatton/anvil.el"
   :when (gearp! :ai anvil)
   :ensure (anvil :host github :repo "zawatton/anvil.el"
-                 :ref "4306ea1058c6b7b659f2ac1f27426bfc1178eb5f"
+                 :ref "16df68ac8a4076d6b7d46bb2f05c6b3cdc25f3e9"
                  :files ("anvil*.el" "anvil-stdio.sh"))
   ;; The body runs from Backpack's idle queue.  `:idle t' expands *inside*
   ;; the `elpaca' form, so the timer is only created once the package is

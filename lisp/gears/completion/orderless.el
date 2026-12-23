@@ -2,7 +2,7 @@
 (leaf orderless
   :doc "an orderless «completion style» that divides the pattern into space-separated components, and matches candidates that match all of the components in any order"
   :unless (gearp! :completion -orderless)
-  :ensure (orderless :ref "cebe19e3cf0f30604d1ed1bfaa74fff21a4e89a5")
+  :ensure (orderless :ref "3d2c2e6468ddf51e69c78e8212e5fd9006d2ce8a")
   :custom
   (completion-styles . '(orderless basic))
   (completion-category-overrides . '((file (styles partial-completion orderless))))

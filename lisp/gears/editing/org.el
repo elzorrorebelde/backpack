@@ -12,7 +12,7 @@
   :doc "your life in plain text -- notes, todos, spreadsheets, and accidentally a whole operating system"
   :when (gearp! :editing org)
   :mode "\\.org\\'"
-  :ensure (org :ref "3ddb8ad25f4422db4e4b95b32b933228062cfd13" :host github :repo "emacs-straight/org-mode")
+  :ensure (org :ref "79ace270a10f684b509d84244bff8af8390f8ed7" :host github :repo "emacs-straight/org-mode")
   :hook
   (org-mode-hook . backpack--org-line-numbers-h)
   (org-mode-hook . visual-line-mode)
@@ -42,7 +42,7 @@
 (leaf org-modern
   :doc "a modern style for your Org buffers using font locking and text properties"
   :unless (gearp! :editing org -modern)
-  :ensure (org-modern :ref "5cf5879b0c46218cacbfbd68ac78aa84d1a3abf2" :host github :repo "minad/org-modern")
+  :ensure (org-modern :ref "5133c3ccbc494f51fd687a31166098f33d471c95" :host github :repo "minad/org-modern")
   :custom
   (org-adapt-indentation                .       t)
   (org-agenda-tags-column               .       0)

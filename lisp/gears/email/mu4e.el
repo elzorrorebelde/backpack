@@ -23,7 +23,7 @@
 (leaf mu4e
   :when (gearp! :email mu4e)
   :tag "email" "mu4e"
-  :ensure (mu4e :host github :repo "djcb/mu" :ref "5a5c4bd4bbea46c4018f5346bb1a995a0827b2af"
+  :ensure (mu4e :host github :repo "djcb/mu" :ref "33215672040a090d12230bdcb554df7212271c3b"
                  :files ("mu4e/*.el" "mu4e/*.el.in"))
   :doctor
   ("msmtp" . "program that sends email")

@@ -17,6 +17,8 @@
 (defvar backpack-outdated--update-p nil)
 (defvar backpack-outdated--pouch-filter nil)
 (defvar backpack-outdated--gear-filter nil)
+(defvar backpack-outdated--porcelain-p nil
+  "Non-nil when `--porcelain' was requested (machine-readable TSV output).")
 
 ;; -- Elpaca bootstrap --------------------------------------------------------
 
@@ -188,6 +190,18 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
         (error nil))
       nil)))
 
+(defun backpack-outdated--resolve-branch (entry)
+  "Return the recipe branch for ENTRY, or nil for the default branch.
+ELPA mirror packages live on a per-package branch (elpa/NAME); without
+it the fallback to HEAD would compare against the mirror's default branch,
+whose commits do not exist on the branch elpaca checks out."
+  (let* ((pkg (plist-get entry :package))
+         (pkg-name (if (symbolp pkg) (symbol-name pkg) pkg)))
+    (condition-case nil
+        (let ((branch (plist-get (elpaca-recipe (list (intern pkg-name))) :branch)))
+          (when branch (format "%s" branch)))
+      (error nil))))
+
 ;; -- Shell helpers -----------------------------------------------------------
 
 (defun backpack-outdated--sh (cmd)
@@ -201,10 +215,19 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
   "Return the first seven characters of SHA, or nil when SHA is nil."
   (when sha (substring sha 0 7)))
 
+(defun backpack-outdated--say (string)
+  "Print STRING to stdout, or to stderr when `--porcelain' is active.
+The chatter (progress, banner) must not pollute the TSV stream."
+  (princ string (if backpack-outdated--porcelain-p
+                     #'external-debugging-output
+                   t)))
+
 ;; -- Temp clone + tag-preferring check ---------------------------------------
 
-(defun backpack-outdated--check-package (url pinned-ref)
-  "Shallow-clone URL, find latest tag/HEAD vs PINNED-REF."
+(defun backpack-outdated--check-package (url pinned-ref &optional branch)
+  "Shallow-clone URL, find latest tag/HEAD vs PINNED-REF.
+BRANCH, when non-nil, is the branch whose tip is used when no tag applies
+(ELPA mirrors carry one branch per package)."
   (catch 'backpack-outdated--check-early
     (let ((resolved-url url))
       (unless (backpack-outdated--sh (format "git ls-remote -q %s HEAD"
@@ -231,7 +254,15 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
                        (format "git fetch origin %s 2>&1"
                                (shell-quote-argument pinned-ref))))
                     (let ((head-sha (backpack-outdated--sh
-                                     "git rev-parse refs/remotes/origin/HEAD")))
+                                     (format "git rev-parse %s"
+                                             (shell-quote-argument
+                                              (if branch
+                                                  (format "refs/remotes/origin/%s" branch)
+                                                "refs/remotes/origin/HEAD")))))
+                          (pinned-date
+                           (backpack-outdated--sh
+                            (format "git log -1 --format=%%cs %s"
+                                    (shell-quote-argument pinned-ref)))))
                       (let* ((tags (split-string
                                     (or (backpack-outdated--sh "git tag") "") "\n" t))
                              (desc nil))
@@ -264,10 +295,12 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
                               (setq result
                                     (list :latest (or tag-sha head-sha)
                                           :tag (and tag-sha tag-name)
+                                          :pinned-date pinned-date
                                           :source (if tag-sha 'tag 'head))))
                           (when head-sha
                             (setq result
                                   (list :latest head-sha :tag nil
+                                        :pinned-date pinned-date
                                         :source 'head))))))))
               (error
                (setq result (list :error (error-message-string err)))))
@@ -336,13 +369,52 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
           (cl-incf out)
           (let* ((sha (plist-get r :latest))
                  (tag (plist-get r :tag))
+                 (date (plist-get r :pinned-date))
                  (label (or tag "HEAD")))
-            (princ (format "  %-25s %-7s -> %-8s (%-7s) OUTDATED\n"
+            (princ (format "  %-25s %-7s -> %-8s (%-7s) OUTDATED%s\n"
                            name (backpack-outdated--short ref) label
-                           (backpack-outdated--short sha)) t))))))
+                           (backpack-outdated--short sha)
+                           (if date (format " (%s)" date) "")) t))))))
     (princ "\n" t)
     (princ (format "Summary: %d outdated, %d current, %d errors\n"
                    out ok err) t)))
+
+(defun backpack-outdated--porcelain-row (entry result)
+  "Return the TSV line describing ENTRY and RESULT.
+Columns: status, pouch, gear, package, file, pinned sha, pinned date,
+label (tag or HEAD), latest sha or error message."
+  (let* ((pkg (plist-get entry :package))
+         (name (if (symbolp pkg) (symbol-name pkg) pkg))
+         (pouch (or (plist-get entry :pouch) ""))
+         (gear (or (plist-get entry :gear) ""))
+         (file (or (plist-get entry :file) ""))
+         (rel (if (stringp file)
+                  (file-relative-name
+                   file (expand-file-name
+                         (or backpack-outdated--repo-root default-directory)))
+                ""))
+         (ref (or (plist-get entry :ref) ""))
+         (date (or (plist-get result :pinned-date) ""))
+         (error (plist-get result :error)))
+    (if error
+        (format "ERROR\t%s\t%s\t%s\t%s\t%s\t%s\t\t%s"
+                pouch gear name rel ref date
+                (replace-regexp-in-string "[\t\n]+" " " error))
+      (let ((tag (plist-get result :tag)))
+        (format "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s"
+                (if (string= ref (plist-get result :latest)) "OK" "OUTDATED")
+                pouch gear name rel ref date
+                (or tag "HEAD")
+                (or (plist-get result :latest) ""))))))
+
+(defun backpack-outdated--report-porcelain (entries results)
+  "Print one TSV line per ENTRY, comparing against RESULTS."
+  (dolist (entry entries)
+    (let* ((pkg (plist-get entry :package))
+           (name (if (symbolp pkg) (symbol-name pkg) pkg))
+           (r (cdr (assoc name results))))
+      (princ (backpack-outdated--porcelain-row entry r) t)
+      (terpri))))
 
 ;; -- Updating ----------------------------------------------------------------
 
@@ -387,18 +459,18 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
         (or backpack-outdated--repo-root
             (getenv "BACKPACK_REPO_ROOT")
             default-directory))
-  (princ "Bootstrapping elpaca (cached indices)...\n" t)
+  (backpack-outdated--say "Bootstrapping elpaca (cached indices)...\n")
   (condition-case err
       (backpack-outdated--bootstrap-elpaca)
-    (error (princ (format "FATAL: %s\n" (error-message-string err)) t)
+    (error (backpack-outdated--say (format "FATAL: %s\n" (error-message-string err)))
            (kill-emacs 1)))
-  (princ "Scanning gears...\n" t)
+  (backpack-outdated--say "Scanning gears...\n")
   (let* ((entries (backpack-outdated--scan))
          (results nil)
          (total (length entries))
          (done 0)
          (seen (make-hash-table :test 'equal)))
-    (princ (format "Checking %d packages...\n" total) t)
+    (backpack-outdated--say (format "Checking %d packages...\n" total))
     (dolist (entry entries)
       (let* ((pkg (plist-get entry :package))
              (name (if (symbolp pkg) (symbol-name pkg) pkg))
@@ -406,29 +478,34 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
         (unless (gethash name seen)
           (puthash name t seen)
           (cl-incf done)
-          (princ (format "  [%d/%d] %s..." done total name) t)
-          (let ((url (backpack-outdated--resolve-url entry)))
+          (backpack-outdated--say (format "  [%d/%d] %s..." done total name))
+          (let ((url (backpack-outdated--resolve-url entry))
+                (branch (backpack-outdated--resolve-branch entry)))
             (if (not url)
-                (progn (princ " no URL\n" t)
+                (progn (backpack-outdated--say " no URL\n")
                        (push (cons name (list :error "no URL resolved"))
                              results))
-              (let ((check (backpack-outdated--check-package url ref)))
+              (let ((check (backpack-outdated--check-package url ref branch)))
                 (if (plist-get check :error)
-                    (progn (princ (format " ERROR: %s\n"
-                                          (plist-get check :error)) t)
+                    (progn (backpack-outdated--say
+                            (format " ERROR: %s\n" (plist-get check :error)))
                            (push (cons name check) results))
                   (let ((sha (plist-get check :latest))
                         (tag (plist-get check :tag)))
                     (if (string= ref sha)
-                        (princ (format " OK%s\n"
-                                       (if tag (format " (%s)" tag) "")) t)
-                      (princ (format " -> %s (%s)\n"
-                                     (or tag "HEAD")
-                                     (backpack-outdated--short sha)) t))
+                        (backpack-outdated--say
+                         (format " OK%s\n"
+                                 (if tag (format " (%s)" tag) "")))
+                      (backpack-outdated--say
+                       (format " -> %s (%s)\n"
+                               (or tag "HEAD")
+                               (backpack-outdated--short sha))))
                     (push (cons name check) results)))))))))
-    (princ "\n" t)
-    (backpack-outdated--report entries results)
-    (princ "\n" t)
+    (if backpack-outdated--porcelain-p
+        (backpack-outdated--report-porcelain entries results)
+      (backpack-outdated--say "\n")
+      (backpack-outdated--report entries results)
+      (backpack-outdated--say "\n"))
     (when backpack-outdated--update-p
       (let ((out 0))
         (dolist (entry entries)
@@ -464,6 +541,7 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
     (while args
       (pcase (car args)
         ("--update" (setq backpack-outdated--update-p t))
+        ("--porcelain" (setq backpack-outdated--porcelain-p t))
         ("--pouch" (setq args (cdr args))
          (setq backpack-outdated--pouch-filter (car args)))
         ("--gear" (setq args (cdr args))
@@ -473,12 +551,13 @@ PKG-NAME is the fallback repository name for hosts such as sourcehut."
 
 (backpack-outdated--parse-argv)
 
-(princ "\nBackpack Outdated - check pinned package refs\n" t)
+(backpack-outdated--say "\nBackpack Outdated - check pinned package refs\n")
 
-(princ (format "Repository root: %s\n"
-               (or backpack-outdated--repo-root
-                   (getenv "BACKPACK_REPO_ROOT")
-                   default-directory)) t)
+(backpack-outdated--say
+ (format "Repository root: %s\n"
+         (or backpack-outdated--repo-root
+             (getenv "BACKPACK_REPO_ROOT")
+             default-directory)))
 
 (backpack-outdated--main)
 

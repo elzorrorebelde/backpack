@@ -12,7 +12,7 @@
   ;; source tree, so without it elpaca cannot find the main file at the
   ;; root and falls back to a recursive scan of the whole checkout
   ;; (Tests/, RunCMake/, ...), costing ~690 ms on every startup.
-  :ensure (cmake-mode :ref "c162d6852d09a82cf87ff0cda6a23abc775dfdb6"
+  :ensure (cmake-mode :ref "0bca5ed0ddac81c0201c8ff9979e495cf16c7ca0"
                       :main "Auxiliary/cmake-mode.el")
   :hook
   ((cmake-mode-hook cmake-ts-mode-hook) . electric-pair-local-mode)

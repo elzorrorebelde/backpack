@@ -10,7 +10,7 @@
 
 (leaf yaml-mode
   :doc "indentation-sensitive and ready to ruin your CI pipeline"
-  :ensure (yaml-mode :ref "5d7347519c94eac1c9383a3b9bebe218d3e43318")
+  :ensure (yaml-mode :ref "93dba98c050e9abfc623ec66aa499dbbb46b2fe1")
   :require t
   :when (gearp! :editing yaml)
   :mode "\\.ya?ml\\'"

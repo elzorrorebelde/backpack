@@ -16,7 +16,7 @@
 
 (leaf rust-mode
   :doc "the borrow checker said no, and it was right"
-  :ensure (rust-mode :ref "0058837c048cc031ca1a13f598a6a6604777458b")
+  :ensure (rust-mode :ref "0a2e75dbbb31e9b16a56eee4e9a999d18c8d882f")
   :when (gearp! :editing rust)
   :hook
   ((rust-mode-hook rust-ts-mode-hook) . electric-pair-local-mode)

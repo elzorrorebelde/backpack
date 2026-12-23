@@ -11,7 +11,7 @@
 
 (leaf haskell-mode
   :doc "a monad is just a monoid in the category of endofunctors, what's the problem?"
-  :ensure (haskell-mode :ref "781e4669a0e0917fa8c532371cbfb1eb5b03b645")
+  :ensure (haskell-mode :ref "8fe60e6bb8c80d05aea30c6254aecb3ca74b3fe8")
   :when (gearp! :editing haskell)
   :hook
   ((haskell-mode-hook haskell-ts-mode-hook) . electric-pair-local-mode)

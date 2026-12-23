@@ -2,7 +2,7 @@
 (leaf diff-hl
   :doc "VCS change indicators in the fringe"
   :when (gearp! :ui diff-hl)
-  :ensure (diff-hl :ref "6f1df2b83d1140a2938409b35de7f4c9c7b1defd")
+  :ensure (diff-hl :ref "d68f24806c45278244eb96f1715aab46ebebc58a")
   ;; Enabling the global modes at activation loaded diff-hl and, through vc,
   ;; `log-edit' + `diff-mode' + `vc-dir' (~45 ms).  The hook below stays
   ;; immediate; the fringe indicators just appear a moment later.

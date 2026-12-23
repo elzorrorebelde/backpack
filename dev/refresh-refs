@@ -1,0 +1,132 @@
+#!/usr/bin/env sh
+set -eu
+
+# ── Backpack Refresh Refs ────────────────────────────────────────────────────
+# Update the pinned :ref of every package that `dev/outdated' reports as
+# OUTDATED *and* whose pinned commit is older than N days (default 30).
+#
+# Usage: dev/refresh-refs [--days N] [--log FILE] [--dry-run] [--apply]
+#
+#   --days N    Only consider refs pinned more than N days ago (default 30).
+#   --log FILE  Read/write the porcelain output of `dev/outdated' there, so
+#               the (slow) scan runs once and can be reviewed before
+#               applying.  A missing file is generated.
+#   --dry-run   Report only (default).
+#   --apply     Rewrite the :ref values.
+#
+# All package data (latest tag/commit, dates, file) comes from
+# `dev/outdated --porcelain'; this script does not talk to git itself.
+# Latest tags are preferred, which is `dev/outdated's own policy.
+
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+BACKPACK_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+DAYS=30
+LOG=""
+APPLY=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --days) DAYS="${2:-}"; shift 2 ;;
+        --log)  LOG="${2:-}"; shift 2 ;;
+        --apply) APPLY=1; shift ;;
+        --dry-run) APPLY=0; shift ;;
+        -h|--help) sed -n '4,17p' "$0"; exit 0 ;;
+        *) echo "Error: unknown option: $1" >&2; exit 2 ;;
+    esac
+done
+
+case "$DAYS" in
+    ''|*[!0-9]*) echo "Error: --days needs a number" >&2; exit 2 ;;
+esac
+
+TMPDIR_BP="$(mktemp -d "${TMPDIR:-/tmp}/backpack-refresh-XXXXXX")"
+trap 'rm -rf "$TMPDIR_BP"' EXIT INT TERM
+
+if [ -z "$LOG" ]; then
+    LOG="$TMPDIR_BP/outdated.tsv"
+fi
+if [ ! -s "$LOG" ]; then
+    echo "Scanning with dev/outdated --porcelain (clones ~100 repos; be patient)..." >&2
+    "$BACKPACK_DIR/dev/outdated" --porcelain > "$LOG" || {
+        echo "Error: dev/outdated failed" >&2
+        exit 1
+    }
+fi
+
+CUTOFF="$(date -d "-$DAYS days" +%F)"
+
+echo "Porcelain log : $LOG"
+echo "Cutoff        : $CUTOFF ($DAYS days ago)"
+echo
+
+# One candidate per TSV row: OUTDATED, pinned commit older than the cutoff,
+# and both SHAs are full 40-hex revisions.
+awk -F'\t' -v cutoff="$CUTOFF" '
+    $1 == "OUTDATED" && $7 != "" && $7 < cutoff &&
+    length($6) == 40 && length($9) == 40 {
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+               $2, $3, $4, $5, $6, $7, $8, $9
+    }' "$LOG" > "$TMPDIR_BP/candidates.tsv"
+
+TOTAL="$(wc -l < "$TMPDIR_BP/candidates.tsv" | tr -d ' ')"
+
+printf '%-28s %-22s %-7s %-10s %-16s %-7s %s\n' \
+       "pouch/gear" "package" "pinned" "date" "label" "latest" "file"
+while IFS="$(printf '\t')" read -r pouch gear pkg file pinned pdate label latest; do
+    [ -n "${pkg:-}" ] || continue
+    short_old="${pinned%"${pinned#???????}"}"
+    short_new="${latest%"${latest#???????}"}"
+    printf '%-28s %-22s %-7s %-10s %-16s %-7s %s\n' \
+           "$pouch/$gear" "$pkg" "$short_old" "$pdate" "$label" "$short_new" "$file"
+done < "$TMPDIR_BP/candidates.tsv"
+
+echo
+echo "Candidates: $TOTAL"
+
+if [ "$APPLY" -eq 0 ]; then
+    echo "Dry run; nothing written. Re-run with --apply to rewrite the refs."
+    exit 0
+fi
+
+if [ "$TOTAL" -eq 0 ]; then
+    echo "Nothing to do."
+    exit 0
+fi
+
+echo
+applied=0
+skipped=0
+failed=0
+
+while IFS="$(printf '\t')" read -r pouch gear pkg file pinned pdate label latest; do
+    [ -n "${pkg:-}" ] || continue
+    target="$BACKPACK_DIR/$file"
+    short_old="${pinned%"${pinned#???????}"}"
+    short_new="${latest%"${latest#???????}"}"
+    if [ ! -f "$target" ]; then
+        echo "FAIL $pkg: missing file $file"
+        failed=$((failed + 1))
+        continue
+    fi
+    hits="$(grep -c ":ref \"$pinned\"" "$target" || true)"
+    if [ "$hits" -ne 1 ]; then
+        echo "FAIL $pkg: expected 1 ':ref \"$short_old\"' in $file, found $hits"
+        failed=$((failed + 1))
+        continue
+    fi
+    sed -i "s/:ref \"$pinned\"/:ref \"$latest\"/" "$target"
+    if grep -q ":ref \"$latest\"" "$target" && ! grep -q ":ref \"$pinned\"" "$target"; then
+        echo "OK   $pkg $short_old -> $short_new ($label, pinned $pdate) [$file]"
+        applied=$((applied + 1))
+    else
+        echo "FAIL $pkg: replacement did not stick in $file"
+        failed=$((failed + 1))
+    fi
+done < "$TMPDIR_BP/candidates.tsv"
+
+echo
+echo "Applied: $applied, failed: $failed"
+echo "Re-run without --apply (fresh scan) to confirm 0 candidates remain."
+
+[ "$failed" -eq 0 ]

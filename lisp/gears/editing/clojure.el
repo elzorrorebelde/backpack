@@ -22,7 +22,7 @@
 
 (leaf clojure-mode
   :doc "a monad is just a monoid in the category of endofunctors, what's the problem?"
-  :ensure (clojure-mode :ref "3c68569738f04a22d52f1ca28f593c2ee733bf04")
+  :ensure (clojure-mode :ref "065f8489c0cea7532982c8f0b63f3ed64f1837c0")
   :when (gearp! :editing clojure)
   :hook
   ((clojure-mode-hook clojure-ts-mode-hook) . electric-pair-local-mode)
@@ -33,7 +33,7 @@
   :when (gearp! :editing clojure)
   :unless (gearp! :editing clojure -treesit)
   :emacs>= "30.1"
-  :ensure (clojure-ts-mode :ref "2bce67a68c270157d940ac9374ab393804c7e00d")
+  :ensure (clojure-ts-mode :ref "88f3404d702bac7cef7ad995cc10baedea1559d7")
   :after clojure-mode
   :custom
   ;; Backpack handles grammar installation; disable clojure-ts-mode's
@@ -68,5 +68,5 @@
 (leaf tree-guide
   :doc "Visual tree guides for lisp code"
   :when (gearp! :editing clojure tree-guide)
-  :ensure (tree-guide :host github :repo "benvvalk/tree-guide.el" :ref "9d092c659b766188f84e12635e827547de8eb9c2")
+  :ensure (tree-guide :host github :repo "benvvalk/tree-guide.el" :ref "eb141fbdc7f6ae9817a44473edd830b5dcfa5bc4")
   :hook ((clojure-mode-hook clojure-ts-mode-hook) . tree-guide-mode))

@@ -2,7 +2,7 @@
 (leaf vertico
   :doc "provides a performant and minimalistic vertical completion UI based on the default completion system"
   :unless (gearp! :completion -vertico)
-  :ensure (vertico :ref "a6874e3d8c74a9eea77967d702d608ebbd6b27ec")
+  :ensure (vertico :ref "a9998a777f1d92348f84d091bb15b87df933a7a2")
   :leaf-defer nil
   :bind
   (:vertico-map ("?"            .       #'minibuffer-completion-help)

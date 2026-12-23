@@ -3,13 +3,13 @@
   :doc "Transient command dispatching (needed by Magit and diff-hl menu)"
   :when (or (gearp! :tools magit)
             (gearp! :ui diff-hl))
-  :ensure (transient :ref "0ec75dcce235f5ab3d39a02b878e6aaa78159b22"))
+  :ensure (transient :ref "08d85042ced662a73da813a143785f135f66a769"))
 
 (leaf magit
   :when (gearp! :tools magit)
   :doc "an interface to the version control system Git"
   :bind ("C-x g" . magit-status)
-  :ensure (magit :ref "67f203853e74e926e2c99f60ed508840714f7ced")
+  :ensure (magit :ref "602760478f6d4a67e7064f5bcd2e294aa3f38f8e")
   :custom
   ;; Show magit-status in the entire frame; other magit buffers use
   ;; the traditional split behaviour.  The pre-display-buffer-hook
@@ -22,14 +22,14 @@
 (leaf forge
   :when (gearp! :tools magit forge)
   :doc "work with Git forges from Magit"
-  :ensure (forge :ref "29f45d8f247079a1d8d2247efdacb5b50a3b1e51")
+  :ensure (forge :ref "7dc4855437315cb932cbc1d6a903f7d2de03ec5f")
   :config
   (setq forge-database-file (expand-file-name "forge-database.sqlite" backpack-cache-dir)))
 
 (leaf magit-difftastic
   :when (gearp! :tools magit difftastic)
   :doc "difftastic integration for Magit"
-  :ensure (magit-difftastic :host github :repo "rschmukler/magit-difftastic" :ref "0e9fd361b77bcd40ac76ab18b7afd5c3a9331194")
+  :ensure (magit-difftastic :host github :repo "rschmukler/magit-difftastic" :ref "e66a26ef0793058d528c2af87386f727d475e628")
   :doctor (executable-find "difft")
   ;; `:after' because magit-difftastic requires magit at load time
   ;; (magit-difftastic.el:151): enabling the global mode at activation
@@ -43,7 +43,7 @@
   :after magit
   :unless (gearp! :tools magit -review)
   :doc "Review a git diff the way a pull request page does"
-  :ensure (diff-review :host github :repo "xiaoxinghu/diff-review" :ref "49cba292bb933e2a1a90f61145e29311636544ae")
+  :ensure (diff-review :host github :repo "xiaoxinghu/diff-review" :ref "11d991fb150259f1cbf937860c95a77468c7cf70")
   :hook
   ((diff-review-mode diff-review-sidebar-mode) . hl-line-mode)
   (diff-review-magit-mode . magit-mode-hook))

@@ -2,7 +2,7 @@
 (leaf consult
   :doc "enhanced minibuffer commands: buffer switching, search, navigation, and more"
   :unless (gearp! :completion -consult)
-  :ensure (consult :ref "3ddec5493bce5445f099537be50b7a4f79c68321")
+  :ensure (consult :ref "3c64214db5cd61a8f8186e4dce89c0e04be1652c")
   :leaf-defer nil
   :bind
   ;; Replace built-in commands with consult equivalents
@@ -102,7 +102,7 @@
   :when (and (not (gearp! :completion -consult))
              (gearp! :completion consult org-roam)
              (gearp! :editing org roam))
-  :ensure (consult-org-roam :ref "781d9c1cfee8631bc125fa45bab92de320d3941e")
+  :ensure (consult-org-roam :ref "611d9a12e8dd4f4a53c89ffd9dba921267592cc4")
   :after (consult org-roam)
   :custom
   (consult-org-roam-grep-func   .       #'consult-ripgrep)

@@ -13,7 +13,7 @@
   :ensure (typst-ts-mode
            :host codeberg
            :repo "meow_king/typst-ts-mode"
-           :ref "00048014025fc51c5c910727623d147b9a899d8c")
+           :ref "5fc2e73e0391903272509452d5c12e3104face99")
   :when (gearp! :editing typst)
   :mode "\\.typ\\'"
   :hook

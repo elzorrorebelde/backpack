@@ -3,7 +3,7 @@
   :doc "completion-at-point extensions: dabbrev, file, keyword, etc.
 Enriches Corfu with additional completion backends."
   :when (gearp! :completion cape)
-  :ensure (cape :ref "f0135abaf95a22b9fb2c951751a5d0733ce61bbd")
+  :ensure (cape :ref "50bc6187daf9af9df1a802fcbbd91fe4b952fc69")
   :leaf-defer nil
   :bind
   ("M-p d" . cape-dabbrev)

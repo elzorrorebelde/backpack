@@ -10,7 +10,7 @@
 
 (leaf python-mode
   :doc "significant whitespace: where one wrong indent ruins your afternoon"
-  :ensure (python-mode :ref "dbbfaa9bbfa1e330f4d9ec81b3793fbb2a297ecd")
+  :ensure (python-mode :ref "3d30e59da66846b39c372212970be96bddd75e9a")
   :when (gearp! :editing python)
   :hook
   ((python-mode-hook python-ts-mode-hook) . electric-pair-local-mode)

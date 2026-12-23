@@ -23,7 +23,7 @@
 (leaf web-mode
   :doc "major mode for editing web templates (PHP, JSX, Blade, etc.)"
   :when (gearp! :editing html web)
-  :ensure (web-mode :ref "e417e389474f934f4f3c11c88ad6c476642e1f90"))
+  :ensure (web-mode :ref "ce24723eb900c455b488d224910519bd36af580a"))
 
 (leaf eglot
   :doc "Language Server Protocol support for HTML"

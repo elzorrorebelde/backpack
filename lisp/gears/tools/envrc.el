@@ -2,7 +2,7 @@
 (leaf envrc
   :doc "Emacs support for direnv which operates buffer-locally"
   :when (gearp! :tools direnv)
-  :ensure (envrc :ref "e4f9fd79a612c8f81b4ba5b12ee7261fc33568f0")
+  :ensure (envrc :ref "af7e0a699060c8128fdd8318d28a7401b82bb3fd")
   ;; Prevent envrc from activating in backpack-emacs-dir.
   ;; Backpack itself is a devenv project, but we do not want its
   ;; .envrc to kick in when Emacs is installed there.

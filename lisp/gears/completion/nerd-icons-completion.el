@@ -1,7 +1,7 @@
 ;;; -*- lexical-binding: t; -*-
 (leaf nerd-icons-completion
   :doc "use nerd-icons on completion candidates"
-  :ensure (nerd-icons-completion :ref "45b585d972192a3eaeb239e15e55de7f46f8920a")
+  :ensure (nerd-icons-completion :ref "a0ac2f84a83cc2fe003d7b265b49fcb6e0e8c1f6")
   :unless (or (gearp! :completion -marginalia) ;; unless marginalia was turn off
               (gearp! :completion marginalia -nerd)) ;; or the user doesn't want marginalia with nerd font icons
   :fonts ("Symbols Nerd Font" . "Recommended by nerd-icons package")

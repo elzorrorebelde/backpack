@@ -34,7 +34,7 @@
 (leaf diredfl
   :doc "extra font-lock highlighting for dired"
   :unless (gearp! :tools -dired)
-  :ensure (diredfl :ref "fe72d2e42ee18bf6228bba9d7086de4098f18a70")
+  :ensure (diredfl :ref "b5cf3c11ffd14029851a6a06decc185bcb8eb5e8")
   :hook (dired-mode-hook . diredfl-mode))
 
 (leaf nerd-icons-dired
@@ -112,7 +112,7 @@
 (leaf diff-hl
   :doc "VC status indicators in the dired fringe"
   :when (gearp! :tools dired vc)
-  :ensure (diff-hl :ref "6f1df2b83d1140a2938409b35de7f4c9c7b1defd")
+  :ensure (diff-hl :ref "d68f24806c45278244eb96f1715aab46ebebc58a")
   :hook (dired-mode-hook . diff-hl-dired-mode))
 
 (leaf dirvish

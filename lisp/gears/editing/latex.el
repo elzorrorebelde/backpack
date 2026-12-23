@@ -29,7 +29,7 @@
 (leaf citar
   :doc "citation management with vertico/consult integration"
   :when (gearp! :editing latex refs)
-  :ensure (citar :host github :repo "emacs-citar/citar" :ref "5efc5ac78f235cdaafe361758d03c7a51a015dd1")
+  :ensure (citar :host github :repo "emacs-citar/citar" :ref "2c4da694a8cd73f19ab00d6b4b4c112615a65cd1")
   :doctor
   ("biber" . ("bibliography processor for biblatex" optional))
   ;; `:defer-config' expands to `(eval-after-load 'citar ...)': loading

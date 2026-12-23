@@ -25,7 +25,7 @@
   :when (gearp! :editing kotlin)
   :unless (gearp! :editing kotlin -treesit)
   :emacs>= "30.1"
-  :ensure (kotlin-ts-mode :ref "39e30e4cf803910c2f6716efd7a5cd408a9d996b" :host github :repo "emacsmirror/kotlin-ts-mode")
+  :ensure (kotlin-ts-mode :ref "292c9a05ff2243c39a48201b277840b1d25e1ea0" :host github :repo "emacsmirror/kotlin-ts-mode")
   :after kotlin-mode)
 
 (leaf eglot

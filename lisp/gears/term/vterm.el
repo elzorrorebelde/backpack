@@ -87,7 +87,7 @@ Creates a per-project buffer named *vterm:<project>*."
 (leaf vterm
   :doc "Fully-featured terminal emulator based on libvterm"
   :when (gearp! :term vterm)
-  :ensure (vterm :ref "70921114908ebb260d6686db8cbe2445a64f90a2")
+  :ensure (vterm :ref "6d715a93fa0e5182bc137d4db09f376e06938aa5")
   :native-module backpack-gear--compile-vterm-native-module
   :doctor ("cmake"   . ("needed to compile vterm's C module" required))
   :doctor ("make"    . ("needed to build vterm's C module" required))

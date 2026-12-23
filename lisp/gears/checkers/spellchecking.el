@@ -97,7 +97,7 @@ CONTEXT is Backpack's `:native-module' plist."
 
 (leaf jinx
   :doc "a fast just-in-time spell-checker"
-  :ensure (jinx :ref "f776ca306801f3b4d26a458d5109ea586d52e716")
+  :ensure (jinx :ref "bccb08062a3372629015bcd2c197490b7d005f37")
   :native-module backpack-gear--compile-jinx-native-module
   :doctor ("cc" . ("C compiler used to build jinx's dynamic module" required))
   :doctor ("pkg-config" . ("used to link jinx's module against enchant-2" required))

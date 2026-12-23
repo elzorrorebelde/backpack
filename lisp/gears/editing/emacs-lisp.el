@@ -11,7 +11,7 @@
 
 (leaf lispy
   :when (gearp! :editing emacs-lisp)
-  :ensure (lispy :host github :repo "enzuru/lispy" :ref "c42d3737c57de86a5aa321d7efa29390aeedcf6f")
+  :ensure (lispy :host github :repo "enzuru/lispy" :ref "2b211508f18dee10d10f9291e6572634b001e6f8")
   :hook ((emacs-lisp-mode-hook lisp-mode-hook lisp-interaction-mode-hook lisp-data-mode-hook) . lispy-mode)
   :setq
   (lispy-key-theme . '(special paredit c-digits))
@@ -48,5 +48,5 @@
 (leaf tree-guide
   :doc "Visual tree guides for lisp code"
   :when (gearp! :editing emacs-lisp tree-guide)
-  :ensure (tree-guide :host github :repo "benvvalk/tree-guide.el" :ref "9d092c659b766188f84e12635e827547de8eb9c2")
+  :ensure (tree-guide :host github :repo "benvvalk/tree-guide.el" :ref "eb141fbdc7f6ae9817a44473edd830b5dcfa5bc4")
   :hook ((emacs-lisp-mode-hook lisp-mode-hook lisp-interaction-mode-hook lisp-data-mode-hook) . tree-guide-mode))

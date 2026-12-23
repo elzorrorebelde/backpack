@@ -21,7 +21,7 @@ auto-idle (zero-prefix auto when LSP active, 1s delay),
 auto-idle-slow (with auto-idle: use 2s delay instead of 1s).
 On Emacs < 31 in terminal, uses corfu-terminal (overlay-based popup)."
   :when (gearp! :completion corfu)
-  :ensure (corfu :ref "75be36fe63e78c63ac71c32039ab07836bd532ac")
+  :ensure (corfu :ref "b468efac023dda39332acc943edc9895c80b5a6f")
   :init
   (when (gearp! :completion corfu auto-for-prog)
     (add-hook 'prog-mode-hook #'backpack--corfu-auto-h))
