@@ -427,6 +427,40 @@ Each spec has the form (ID RECIPE STATUS)."
      (should (equal '((test-package :old-ref nil :ref "pin-a"))
                     (backpack--package-ref-read-state))))))
 
+(ert-deftest backpack-sync-failed-ref-stays-pending-when-checkout-already-matches ()
+  "Retry a package whose build failed after its checkout moved to the new ref."
+  (backpack-sync-test--with-package-ref-state
+   (lambda ()
+     (backpack--package-ref-write-state
+      '((test-package :old-ref "pin-zero" :ref "pin-a")))
+     (let ((recipe '(:package "test-package" :ref "pin-b")))
+       ;; The failed run already moved the checkout to pin-b, so the repo
+       ;; comparison reports no change; the state still holds pin-a.
+       (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+                 ((symbol-function 'backpack--ref-needs-update-p)
+                  (lambda (&rest _args) nil)))
+         (let ((rules (plist-get (backpack--recipe-force-rebuild-on-ref-change recipe)
+                                 :build)))
+           (should (memq 'elpaca-git--fetch
+                         (elpaca-substitute-build-steps
+                          elpaca-default-build-steps rules)))))
+     ;; Once the install finished, the state carries pin-b and the package is
+     ;; no longer pending.
+     (backpack--package-ref-write-state
+      '((test-package :old-ref "pin-a" :ref "pin-b")))
+     (cl-letf (((symbol-function 'backpack-sync-mode-p) (lambda () t))
+               ((symbol-function 'backpack--ref-needs-update-p)
+                (lambda (&rest _args) nil)))
+       (let ((rules (plist-get (backpack--recipe-force-rebuild-on-ref-change
+                                '(:package "test-package" :ref "pin-b"))
+                               :build)))
+         (should-not (memq 'elpaca-git--fetch
+                           (elpaca-substitute-build-steps
+                            elpaca-default-build-steps rules)))
+         (should-not (memq 'elpaca-git--checkout-ref
+                           (elpaca-substitute-build-steps
+                            elpaca-default-build-steps rules)))))))))
+
 (ert-deftest backpack-sync-package-ref-missing-or-corrupt-file-is-recoverable ()
   "Treat a missing/corrupt state file as empty and rewrite it on success."
   (backpack-sync-test--with-package-ref-state

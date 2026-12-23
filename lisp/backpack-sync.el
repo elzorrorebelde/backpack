@@ -418,6 +418,21 @@ ref only after the package succeeds."
          (new-ref (plist-get (elpaca<-recipe elpaca) :ref)))
     (list :old-ref installed-ref :new-ref new-ref)))
 
+(defun backpack--package-ref-pending-p (package requested-ref)
+  "Return non-nil when PACKAGE's last successful build used another ref.
+The state file only records refs of packages whose queue entry reached
+`finished', so a run that failed -- its own build or a dependency's --
+leaves the previous ref (or none) in place.  Without this check a package
+whose checkout had already moved to REQUESTED-REF before the failure would
+not be retried on the next `backpack ensure': the checkout matches, its
+build directory is stale, and nothing forces it to be rebuilt."
+  (when (and package requested-ref)
+    (let* ((sym (if (symbolp package) package (intern package)))
+           (record (assq sym (backpack--package-ref-read-state)))
+           (installed-ref (plist-get (cdr record) :ref)))
+      (and (stringp installed-ref)
+           (not (string= installed-ref requested-ref))))))
+
 (defun backpack--package-ref-write-state (state)
   "Write all package refs in STATE to Backpack's single state file."
   (unless backpack--package-ref-state-file
@@ -629,7 +644,14 @@ recipe-declared :build rules in either case."
            (native-builder (backpack--native-module-builder-for-recipe recipe))
            (repo-dir (backpack--package-repo-dir recipe))
            (ref-changed (and requested-ref
-                             (backpack--ref-needs-update-p repo-dir requested-ref)))
+                             (or (backpack--ref-needs-update-p repo-dir requested-ref)
+                                 ;; The checkout is already on REQUESTED-REF when
+                                 ;; a previous run failed after fetching it, so
+                                 ;; the state still holds the old ref.  Keep
+                                 ;; such packages pending instead of leaving a
+                                 ;; stale build directory behind.
+                                 (backpack--package-ref-pending-p
+                                  package requested-ref))))
            (version-changed (backpack--build-version-mismatch-p))
            rules)
       ;; A built package whose checkout was not found cannot be verified; say so
