@@ -31,26 +31,34 @@ behaviour (open + narrow + focus) still works."
   ("C-c m ]" . org-remark-view-next)
   ("C-c m [" . org-remark-view-prev)
   ("C-c m r" . org-remark-remove)
-  :config
+  :init
   ;; Integrations: opt-in sub-flags on the :tools org-remark gear.
   ;; Each backend is required from inside its own mode hook: requiring
   ;; them here pulled `org', `eww', `gnus' and `info' into package
   ;; activation (several hundred milliseconds of a graphical startup).
+  ;; These hooks live in `:init' because `:bind' makes leaf wrap the
+  ;; accumulated `:config' body in `eval-after-load org-remark'; in
+  ;; `:config' they only appeared after org-remark had already loaded,
+  ;; so the first Info/EWW/EPUB buffer missed the integration.
+  ;; These three modes are global minor modes: calling them without an
+  ;; argument toggles them, so opening a second Info/EWW/EPUB buffer
+  ;; used to switch the integration back off.  Pass +1 to enable
+  ;; idempotently.
   (when (gearp! :tools org-remark info)
     (add-hook 'Info-mode-hook
               (lambda ()
                 (require 'org-remark-info)
-                (org-remark-info-mode))))
+                (org-remark-info-mode +1))))
   (when (gearp! :tools org-remark eww)
     (add-hook 'eww-mode-hook
               (lambda ()
                 (require 'org-remark-eww)
-                (org-remark-eww-mode))))
+                (org-remark-eww-mode +1))))
   (when (gearp! :tools org-remark nov)
     (add-hook 'nov-mode-hook
               (lambda ()
                 (require 'org-remark-nov)
-                (org-remark-nov-mode))))
+                (org-remark-nov-mode +1))))
   ;; The pens need the library loaded (`org-remark-create' is a macro with no
   ;; autoload entry), but they do not need to run at startup: this fires
   ;; whenever org-remark loads, whoever loads it.
