@@ -119,4 +119,9 @@ Creates a per-project buffer named *vterm:<project>*."
   ;; zsh users can alternatively source the bundled helpers:
   ;;   source <path-to-emacs-backpack>/.cache/nonessentials/elpaca/builds/vterm/etc/emacs-vterm-zsh.sh
   (add-hook 'vterm-mode-hook #'backpack--vterm-setup-h)
-  (add-hook 'vterm-exit-functions #'backpack--delete-buffer-window-h))
+  (add-hook 'vterm-exit-functions #'backpack--delete-buffer-window-h)
+  (defvar-keymap backpack-vterm-repeat-map
+    :doc "Repeat keymap for vterm prompt navigation."
+    :repeat t
+    "C-n" #'vterm-next-prompt
+    "C-p" #'vterm-previous-prompt))

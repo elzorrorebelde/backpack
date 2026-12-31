@@ -213,4 +213,9 @@ Rewrite eat's POSIX-only bootstrap command when bash is available."
   ;; Also let eat handle "visual" commands (less, htop, etc.)
   (eat-eshell-visual-command-mode +1)
   (add-hook 'eat-exit-hook #'backpack--delete-buffer-window-h)
-  (add-hook 'eat-mode-hook #'backpack--eat-setup-h))
+  (add-hook 'eat-mode-hook #'backpack--eat-setup-h)
+  (defvar-keymap backpack-eat-repeat-map
+    :doc "Repeat keymap for eat prompt navigation."
+    :repeat t
+    "C-n" #'eat-next-shell-prompt
+    "C-p" #'eat-previous-shell-prompt))

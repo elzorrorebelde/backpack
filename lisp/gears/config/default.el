@@ -78,6 +78,9 @@
     (menu-bar-mode -1))
   (unless (gearp! :config default -pixel-scroll)
     (pixel-scroll-precision-mode))
+  ;; Repeat commands declared with a `repeat-map' using single-key shortcuts.
+  (unless (gearp! :config default -repeat)
+    (repeat-mode 1))
   ;; Under WSL, killed/copied text does not reach the Windows clipboard.
   ;; Pipe it through clip.exe so yanked text is available system-wide.
   ;; We write directly to the process stdin to avoid any shell quoting issues.

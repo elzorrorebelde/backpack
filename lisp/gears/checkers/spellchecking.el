@@ -106,4 +106,8 @@ CONTEXT is Backpack's `:native-module' plist."
   :bind ("C-c ." . jinx-correct)
   :custom
   (jinx-camel-modes . '(prog-mode))
-  (jinx-delay . 0.01))
+  (jinx-delay . 0.01)
+  :config
+  ;; Bindings to enter `jinx-repeat-map' without relying on the overlay map.
+  (keymap-set jinx-mode-map "M-n" #'jinx-next)
+  (keymap-set jinx-mode-map "M-p" #'jinx-previous))
