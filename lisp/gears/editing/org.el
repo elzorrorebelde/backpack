@@ -32,7 +32,7 @@
 (leaf olivetti
   :doc "a simple Emacs minor mode for a nice writing environment"
   :url "https://github.com/rnkn/olivetti"
-  :unless (gearp! :editing org -centered)
+  :unless (gear-with-any-flagp! :editing org -centered -olivetti)
   :after org
   :ensure (olivetti :ref "d2ccae56b442d9c5b06dd2481057abbd7eb82551" :host github :repo "rnkn/olivetti")
   :hook (org-mode-hook . olivetti-mode)

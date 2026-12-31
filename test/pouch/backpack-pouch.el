@@ -96,6 +96,18 @@ It does not error on pouch transitions."
    (theme doom-one)
    (should (< (benchmark-run 10000 (gearp! :ui theme)) 0.1))))
 
+(ert-deftest test-gear-with-any-flagp!-olivetti-flags ()
+  "gear-with-any-flagp! is t when any listed flag is present, nil otherwise.
+This is the gate that keeps olivetti default-on while honouring both
+-centered and -olivetti as opt-outs."
+  :tags '(backpack)
+  (let ((backpack--gear '(:editing org)))
+    (should-not (gear-with-any-flagp! :editing org -centered -olivetti)))
+  (let ((backpack--gear '(:editing (org -olivetti))))
+    (should (gear-with-any-flagp! :editing org -centered -olivetti)))
+  (let ((backpack--gear '(:editing (org -centered))))
+    (should (gear-with-any-flagp! :editing org -centered -olivetti))))
+
 (ert-deftest test-backpack--extract-gear-form-with-gear ()
   "Should extract gear! form and rest forms from a file containing both."
   :tags '(backpack)

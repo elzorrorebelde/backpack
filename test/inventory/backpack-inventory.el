@@ -52,3 +52,28 @@ The gear is named consult, without the dash prefix."
     (should (= 1 (length gears)))
     (should (eq 'consult (plist-get (car gears) :name)))
     (should (plist-get (car gears) :default-on))))
+
+(ert-deftest test-inventory-olivetti-flags-default-on ()
+  "The olivetti leaf declares both -centered and -olivetti as default-on flags."
+  :tags '(backpack)
+  (let* ((form '(leaf olivetti
+                  :doc "a simple Emacs minor mode for a nice writing environment"
+                  :url "https://github.com/rnkn/olivetti"
+                  :unless (gear-with-any-flagp! :editing org -centered -olivetti)
+                  :after org
+                  :ensure (olivetti :ref "d2ccae56b442d9c5b06dd2481057abbd7eb82551"
+                                    :host github :repo "rnkn/olivetti")
+                  :hook (org-mode-hook . olivetti-mode)
+                  :custom
+                  (olivetti-body-width . 0.618033988749)))
+         (results (backpack-inventory--parse-leaf-form form :editing))
+         (flags (cl-remove-if-not
+                 (lambda (r) (eq (plist-get r :type) :flag))
+                 results)))
+    (should (= 2 (length flags)))
+    (dolist (flag-name '(-centered -olivetti))
+      (let ((entry (cl-find flag-name flags
+                            :key (lambda (r) (plist-get r :name)))))
+        (should entry)
+        (should (eq 'org (plist-get entry :gear)))
+        (should (plist-get entry :default-on))))))
