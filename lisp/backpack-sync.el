@@ -667,9 +667,14 @@ recipe-declared :build rules in either case."
       (when (or ref-changed version-changed)
         ;; A version change only needs the compile steps: the checkout is
         ;; already at the pinned ref, so skip the git fetch/checkout steps.
-        (setq rules (list '(:not elpaca-queue-dependencies elpaca-activate)
+        ;; `elpaca-source' must still run before `elpaca-queue-dependencies'
+        ;; on a fresh install: that step is what prepends the clone steps when
+        ;; the checkout does not exist yet, and dependency inspection reads the
+        ;; package's source files.
+        (setq rules (list '(:not elpaca-source elpaca-queue-dependencies elpaca-activate)
                           (if ref-changed
-                              '(:first elpaca-git--fetch
+                              '(:first elpaca-source
+                                       elpaca-git--fetch
                                        elpaca-git--checkout-ref
                                        elpaca-queue-dependencies
                                        elpaca-check-version
@@ -677,7 +682,8 @@ recipe-declared :build rules in either case."
                                        elpaca-build-autoloads
                                        elpaca-build-compile
                                        elpaca-build-docs)
-                            '(:first elpaca-queue-dependencies
+                            '(:first elpaca-source
+                                     elpaca-queue-dependencies
                                      elpaca-check-version
                                      elpaca-build-link
                                      elpaca-build-autoloads
