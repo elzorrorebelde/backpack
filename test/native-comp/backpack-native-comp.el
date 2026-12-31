@@ -283,7 +283,9 @@ tree in by accident."
             (backpack-native-comp-test--write (concat file "c") ""))
           (let ((elpaca-builds-directory builds)
                 (native-comp-eln-load-path (list eln-dir)))
-            (cl-letf (((symbol-function 'backpack--native-comp-eln-file)
+            (cl-letf (((symbol-function 'backpack--native-comp-unusable-reason)
+                       (lambda () nil))
+                      ((symbol-function 'backpack--native-comp-eln-file)
                        (lambda (file)
                          (expand-file-name
                           (concat (file-name-base file) ".eln") eln-dir)))
@@ -321,7 +323,9 @@ tree in by accident."
           (backpack-native-comp-test--write (concat file "c") "")
           (let ((elpaca-builds-directory builds)
                 (native-comp-eln-load-path (list eln-dir)))
-            (cl-letf (((symbol-function 'backpack--native-comp-eln-file)
+            (cl-letf (((symbol-function 'backpack--native-comp-unusable-reason)
+                       (lambda () nil))
+                      ((symbol-function 'backpack--native-comp-eln-file)
                        (lambda (unit)
                          (expand-file-name
                           (concat (file-name-base unit) ".eln") eln-dir)))
@@ -423,7 +427,9 @@ wins the race: sync's own `defvar' is then a no-op and the AOT pass walks nil."
           (backpack-native-comp-test--write (concat file "c") "")
           (let ((elpaca-builds-directory builds)
                 (native-comp-eln-load-path (list eln-dir)))
-            (cl-letf (((symbol-function 'backpack--native-comp-eln-file)
+            (cl-letf (((symbol-function 'backpack--native-comp-unusable-reason)
+                       (lambda () nil))
+                      ((symbol-function 'backpack--native-comp-eln-file)
                        (lambda (unit)
                          (expand-file-name
                           (concat (file-name-base unit) ".eln") eln-dir)))

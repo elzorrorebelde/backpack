@@ -57,7 +57,11 @@ CODE, STDOUT and STDERR are the exit status and the two output streams."
   (declare (debug t) (indent 3))
   `(cl-letf (((symbol-function 'backpack-devenv--run)
               (lambda (_root)
-                (backpack-devenv-test--run-result ,code ,stdout ,stderr))))
+                (backpack-devenv-test--run-result ,code ,stdout ,stderr)))
+             ((symbol-function 'executable-find)
+              (lambda (command)
+                (when (equal command "devenv")
+                  "/usr/bin/devenv"))))
      ,@body))
 
 (defmacro backpack-devenv-test--capture-messages (&rest body)
@@ -259,27 +263,31 @@ It instructs `devenv allow' and never applies an environment."
             (buffer-b (backpack-devenv-test--buffer "devenv-b" root))
             (unrelated (backpack-devenv-test--buffer "devenv-other" "/tmp/")))
         (unwind-protect
-            (cl-letf (((symbol-function 'backpack-devenv--run)
-                       (lambda (_root)
-                         (backpack-devenv-test--run-result
-                          0 "FOO=old\0PATH=/old/bin\0" ""))))
-              (dolist (buffer (list buffer-a buffer-b))
-                (with-current-buffer buffer
-                  (backpack-devenv--activate-root root)))
+            (cl-letf (((symbol-function 'executable-find)
+                       (lambda (command)
+                         (when (equal command "devenv")
+                           "/usr/bin/devenv"))))
               (cl-letf (((symbol-function 'backpack-devenv--run)
                          (lambda (_root)
                            (backpack-devenv-test--run-result
-                            0 "FOO=new\0PATH=/new/bin\0" ""))))
-                (with-current-buffer buffer-a
-                  (backpack-devenv-reload)))
-              (dolist (buffer (list buffer-a buffer-b))
-                (with-current-buffer buffer
-                  (should (member "FOO=new" process-environment))
-                  (should-not (member "FOO=old" process-environment))
-                  (should (equal '("/new/bin") exec-path))))
-              (with-current-buffer unrelated
-                (should-not backpack-devenv-buffer-root)
-                (should-not (member "FOO=new" process-environment))))
+                            0 "FOO=old\0PATH=/old/bin\0" ""))))
+                (dolist (buffer (list buffer-a buffer-b))
+                  (with-current-buffer buffer
+                    (backpack-devenv--activate-root root)))
+                (cl-letf (((symbol-function 'backpack-devenv--run)
+                           (lambda (_root)
+                             (backpack-devenv-test--run-result
+                              0 "FOO=new\0PATH=/new/bin\0" ""))))
+                  (with-current-buffer buffer-a
+                    (backpack-devenv-reload)))
+                (dolist (buffer (list buffer-a buffer-b))
+                  (with-current-buffer buffer
+                    (should (member "FOO=new" process-environment))
+                    (should-not (member "FOO=old" process-environment))
+                    (should (equal '("/new/bin") exec-path))))
+                (with-current-buffer unrelated
+                  (should-not backpack-devenv-buffer-root)
+                  (should-not (member "FOO=new" process-environment)))))
           (dolist (buffer (list buffer-a buffer-b unrelated))
             (kill-buffer buffer)))))))
 
