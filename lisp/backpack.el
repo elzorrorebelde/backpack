@@ -323,9 +323,15 @@ No-op unless `backpack-startup-profile' is loaded and active."
   "The directory of Backpack files.")
 
 (defvar backpack-user-dir
-  (let ((from-env (getenv-internal "BACKPACK_USER_DIR"))
-        (in-xdg-config (expand-file-name "backpack/" (getenv-internal "XDG_CONFIG_HOME")))
-        (in-user-home "~/.backpack.d/"))
+  (let* ((from-env (getenv-internal "BACKPACK_USER_DIR"))
+         (xdg-config-home (getenv-internal "XDG_CONFIG_HOME"))
+         (in-xdg-config (expand-file-name
+                         "backpack/"
+                         (if (and (stringp xdg-config-home)
+                                  (not (string-empty-p xdg-config-home)))
+                             xdg-config-home
+                           "~/.config/")))
+         (in-user-home "~/.backpack.d/"))
     (cond
      (from-env from-env)
      ((file-exists-p in-user-home) in-user-home)
