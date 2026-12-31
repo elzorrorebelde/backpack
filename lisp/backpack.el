@@ -855,6 +855,7 @@ The behavior depends on `backpack-mode':
     "editing/cpp"
     "editing/css"
     "editing/dart"
+    "editing/daslang"
     "editing/emacs-lisp"
     "editing/go"
     "editing/haskell"
